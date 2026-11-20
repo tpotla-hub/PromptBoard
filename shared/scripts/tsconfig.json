@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Scripts run in Node.js, so they get Node's types.
+    "types": ["node"]
+  },
+  "include": [".", "../src"]
+}

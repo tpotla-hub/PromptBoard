@@ -1,0 +1,115 @@
+{
+  "kind": "dashboard",
+  "schemaVersion": 1,
+  "title": "Sales overview",
+  "subtitle": "Ember & Oak Coffee · Downtown store",
+  "dateRange": "Last 7 days",
+  "theme": "light",
+  "accent": "#9A5B2E",
+  "sidebar": {
+    "appName": "Ember & Oak",
+    "navItems": [
+      { "label": "Overview", "icon": "layout-dashboard", "active": true },
+      { "label": "Sales", "icon": "receipt" },
+      { "label": "Menu", "icon": "coffee" },
+      { "label": "Inventory", "icon": "package" },
+      { "label": "Staff", "icon": "users" }
+    ],
+    "user": { "name": "Maya Chen" }
+  },
+  "rows": [
+    {
+      "components": [
+        {
+          "type": "kpi",
+          "label": "Revenue",
+          "value": "$18,420",
+          "trend": { "direction": "up", "change": "8.2%", "comparison": "vs last week" }
+        },
+        {
+          "type": "kpi",
+          "label": "Orders",
+          "value": "2,914",
+          "trend": { "direction": "up", "change": "5.1%", "comparison": "vs last week" }
+        },
+        {
+          "type": "kpi",
+          "label": "Avg. order value",
+          "value": "$6.32",
+          "trend": { "direction": "up", "change": "2.9%", "comparison": "vs last week" }
+        },
+        {
+          "type": "kpi",
+          "label": "Waste",
+          "value": "$412",
+          "trend": {
+            "direction": "down",
+            "change": "11.4%",
+            "comparison": "vs last week",
+            "upIsGood": false
+          }
+        }
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "barChart",
+          "span": "2/3",
+          "title": "Orders by hour",
+          "bars": [
+            { "label": "7a", "value": 312 },
+            { "label": "8a", "value": 486 },
+            { "label": "9a", "value": 421 },
+            { "label": "10a", "value": 298 },
+            { "label": "11a", "value": 224 },
+            { "label": "12p", "value": 276 },
+            { "label": "1p", "value": 251 },
+            { "label": "2p", "value": 188 },
+            { "label": "3p", "value": 203 },
+            { "label": "4p", "value": 142 },
+            { "label": "5p", "value": 96 },
+            { "label": "6p", "value": 17 }
+          ]
+        },
+        {
+          "type": "donutChart",
+          "span": "1/3",
+          "title": "Sales by category",
+          "segments": [
+            { "label": "Coffee", "value": 9850, "displayValue": "$9.9k" },
+            { "label": "Pastries", "value": 3980, "displayValue": "$4.0k" },
+            { "label": "Tea", "value": 2410, "displayValue": "$2.4k" },
+            { "label": "Sandwiches", "value": 1690, "displayValue": "$1.7k" },
+            { "label": "Merch", "value": 490, "displayValue": "$490" }
+          ],
+          "centerValue": "$18.4k",
+          "centerLabel": "Total"
+        }
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "dataTable",
+          "title": "Top drinks",
+          "columns": [
+            { "label": "Drink", "type": "text" },
+            { "label": "Category", "type": "text" },
+            { "label": "Orders", "type": "number" },
+            { "label": "Revenue", "type": "number" }
+          ],
+          "rows": [
+            { "cells": ["Oat milk latte", "Coffee", "612", "$3,366"] },
+            { "cells": ["Flat white", "Coffee", "488", "$2,196"] },
+            { "cells": ["Cold brew", "Coffee", "401", "$1,905"] },
+            { "cells": ["Matcha latte", "Tea", "276", "$1,518"] },
+            { "cells": ["Cappuccino", "Coffee", "254", "$1,080"] },
+            { "cells": ["Chai latte", "Tea", "198", "$1,040"] }
+          ],
+          "viewAll": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,8 @@
 {
   "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // src/ also runs inside Figma's sandbox, so no Node.js globals here.
+    "types": []
+  },
   "include": ["src"]
 }

@@ -78,9 +78,13 @@ renderer).
 plugin/   Figma plugin: canvas renderer (src/code.ts) + prompt UI (src/ui.html)
           manifest.json → dist/code.js, dist/ui.html; bundled by build.mjs (esbuild)
 server/   Backend that calls the LLM; holds the API key (empty until Phase 4)
-shared/   @promptboard/shared: the Zod dashboard schema (src/schema.ts) and design
-          tokens (src/tokens.ts), used by plugin AND server. Exports TS source
-          directly (no build step).
+shared/   @promptboard/shared, used by plugin AND server. Exports TS source directly
+          (no build step).
+  src/tokens.ts         design tokens + all limits (list lengths, text lengths)
+  src/schema/           Zod schema: primitives.ts, components/ (one file per type,
+                        combined in components/index.ts), dashboard.ts
+  examples/             valid example dashboards (renderer test fixtures)
+  scripts/              test-schema.ts (Node-only; has its own tsconfig)
 design/   Design notes and exports (screenshots of rendered output, etc.)
 docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 ```
@@ -90,6 +94,24 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
   (DOM, no canvas). They communicate via `postMessage`.
 - Figma's UI iframe can't load external script files. When the UI gets TypeScript, bundle it
   and inline it into `ui.html` in `build.mjs`.
+- `shared/src` and `plugin/src` must not use Node.js APIs; they run in Figma's sandbox.
+  Their tsconfigs deliberately exclude Node types.
+
+## Schema rules
+
+- **Layout = rows of components.** Dashboard → `rows[]` → `components[]` (1–4) with an
+  optional `span`. Maps 1:1 to Figma auto-layout; the AI never handles coordinates.
+- **Components are a discriminated union on `type`.** To add a type: spec section →
+  limits in `tokens.ts` → schema file in `components/` → add to `componentSchemas`.
+- **Never hard-code limits in the schema.** Import them from `tokens.ts`.
+- **Keep it JSON-Schema friendly** (it becomes the LLM's structured-output format in Phase 4):
+  no transforms; cross-field checks via `refine`/`superRefine` with readable messages,
+  since those messages are fed back to the AI on retry.
+- **Reject, don't truncate.** Over-limit lists fail validation; `viewAll: true` signals
+  "there's more". Display values are pre-formatted strings; chart values are numbers.
+- Export `z.output` types for the renderer (`Dashboard`) and `z.input` for AI output
+  (`DashboardInput`).
+- When the schema changes, update the examples and `scripts/test-schema.ts` too.
 
 ## Key decisions (don't reverse without discussion)
 
@@ -107,14 +129,15 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 
 1. Define the design system in code (changed from the PDF's "design by hand in Figma"):
    `docs/DESIGN_SPEC.md` + `shared/src/tokens.ts`. **Done.**
-2. Define the schema: every component and layout in the design spec can be expressed in it.
+2. Define the schema in `shared/src/schema/` + 3 example dashboards. **Done.**
 3. Build the renderer with no AI: a hardcoded description renders cleanly. Hardest phase.
 4. Add the AI: backend calls the LLM, validates the result with Zod, retries on failure.
 5. Polish: prompt UI, theme/color picker, loading/error states, realistic data.
 6. Package for the portfolio: README, demo GIF, case study, maybe Figma Community.
 
 **Current status:** monorepo skeleton set up; the plugin shows a "PromptBoard" window.
-Phase 1 (design spec + tokens) done. Next: Phase 2, the schema.
+Phases 1 (design spec + tokens) and 2 (schema + examples) done. Next: Phase 3, the
+renderer, tested against `shared/examples/*.json`.
 
 ## Commands (run from the repo root)
 
@@ -123,6 +146,7 @@ npm install         # install all workspaces
 npm run build       # bundle plugin → plugin/dist
 npm run dev         # rebuild plugin on save
 npm run typecheck   # tsc --noEmit across all packages (esbuild doesn't type-check)
+npm run test:schema # validate shared/examples + check broken cases fail
 ```
 
 Load in Figma desktop: Plugins → Development → Import plugin from manifest… →

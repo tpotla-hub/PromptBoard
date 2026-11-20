@@ -1,0 +1,106 @@
+{
+  "kind": "dashboard",
+  "schemaVersion": 1,
+  "title": "Product analytics",
+  "subtitle": "Northwind · All plans",
+  "dateRange": "Last 12 months",
+  "theme": "dark",
+  "sidebar": {
+    "appName": "Northwind",
+    "navItems": [
+      { "label": "Overview", "icon": "layout-dashboard" },
+      { "label": "Analytics", "icon": "chart-line", "active": true },
+      { "label": "Customers", "icon": "users" },
+      { "label": "Subscriptions", "icon": "credit-card" },
+      { "label": "Settings", "icon": "settings" }
+    ],
+    "user": { "name": "Sam Rivera" }
+  },
+  "rows": [
+    {
+      "components": [
+        {
+          "type": "kpi",
+          "label": "MRR",
+          "value": "$84.2k",
+          "trend": { "direction": "up", "change": "6.4%", "comparison": "vs last month" }
+        },
+        {
+          "type": "kpi",
+          "label": "Active users",
+          "value": "12,480",
+          "trend": { "direction": "up", "change": "3.2%", "comparison": "vs last month" }
+        },
+        {
+          "type": "kpi",
+          "label": "Churn rate",
+          "value": "3.1%",
+          "trend": {
+            "direction": "up",
+            "change": "0.4 pts",
+            "comparison": "vs last month",
+            "upIsGood": false
+          }
+        },
+        {
+          "type": "kpi",
+          "label": "Trial conversion",
+          "value": "18.6%",
+          "trend": { "direction": "down", "change": "1.2 pts", "comparison": "vs last month" }
+        }
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "lineChart",
+          "span": "2/3",
+          "title": "Monthly recurring revenue",
+          "xLabels": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+          "series": [
+            { "name": "This year", "values": [52, 55, 57, 60, 62, 65, 68, 71, 74, 77, 80, 84] },
+            { "name": "Last year", "values": [38, 40, 41, 43, 45, 46, 48, 49, 51, 52, 53, 55] }
+          ],
+          "yPrefix": "$",
+          "ySuffix": "k"
+        },
+        {
+          "type": "activityList",
+          "span": "1/3",
+          "title": "Recent activity",
+          "items": [
+            { "actor": "Priya Nair", "action": "upgraded Acme Corp to Enterprise", "time": "4 min ago" },
+            { "actor": "Tom Becker", "action": "started a trial for Lumen Labs", "time": "32 min ago" },
+            { "actor": "Ana Souza", "action": "added 25 seats to Brightline", "time": "1 h ago" },
+            { "actor": "Leo Park", "action": "cancelled the Starter plan for Fieldnote", "time": "3 h ago" },
+            { "actor": "Mia Wong", "action": "renewed the annual plan for Orbit", "time": "Yesterday" }
+          ],
+          "viewAll": true
+        }
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "dataTable",
+          "title": "Largest accounts",
+          "columns": [
+            { "label": "Account", "type": "text" },
+            { "label": "Plan", "type": "text" },
+            { "label": "Seats", "type": "number" },
+            { "label": "MRR", "type": "number" },
+            { "label": "Health", "type": "status" }
+          ],
+          "rows": [
+            { "cells": ["Acme Corp", "Enterprise", "420", "$9,800", { "text": "Healthy", "tone": "positive" }] },
+            { "cells": ["Brightline", "Business", "185", "$4,625", { "text": "Healthy", "tone": "positive" }] },
+            { "cells": ["Orbit", "Business", "140", "$3,500", { "text": "At risk", "tone": "negative" }] },
+            { "cells": ["Lumen Labs", "Business", "96", "$2,400", { "text": "Trial", "tone": "neutral" }] },
+            { "cells": ["Fieldnote", "Starter", "48", "$720", { "text": "Churning", "tone": "negative" }] },
+            { "cells": ["Kestrel", "Starter", "35", "$525", { "text": "Healthy", "tone": "positive" }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

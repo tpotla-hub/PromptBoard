@@ -156,6 +156,9 @@ export const layout = {
     cardGap: space[6],
     /** Allowed card widths, as fractions of the content row. */
     cardSpans: ["1/4", "1/3", "1/2", "2/3", "3/4", "1/1"],
+    maxRows: 6,
+    minComponentsPerRow: 1,
+    maxComponentsPerRow: 4,
   },
   // v2: a `website` group will sit next to `dashboard`.
 } as const;
@@ -194,6 +197,7 @@ export const components = {
     navItemPaddingX: space[3],
     navItemIconGap: space[3],
     navItemRadius: radius.md,
+    minNavItems: 4,
     maxNavItems: 8,
   },
   topBar: {
@@ -219,7 +223,10 @@ export const components = {
     axisLabelGap: space[2],
     legendGap: space[3],
     legendDotSize: 8,
+    minSeries: 1,
     maxSeries: 2,
+    minPoints: 2,
+    maxPoints: 24,
     /** Above this many x labels, show every second one. */
     maxXLabels: 12,
   },
@@ -244,6 +251,8 @@ export const components = {
     stackBelowWidth: 400,
     /** Segments drawn with the accent ramp; any beyond are summed into "Other". */
     maxNamedSegments: 4,
+    minSegments: 2,
+    maxSegments: 6,
   },
   dataTable: {
     headerRowHeight: 36,
@@ -265,3 +274,45 @@ export const components = {
     maxItems: 6,
   },
 } as const;
+
+/* ------------------------------------------------------------------ */
+/* Text limits: max characters per text slot, so long AI output can't   */
+/* break layouts. Sized to fit each slot's width at its type style.     */
+/* ------------------------------------------------------------------ */
+
+export const textLimits = {
+  // Page & top bar
+  pageTitle: 40,
+  pageSubtitle: 80,
+  dateRange: 24,
+  // Sidebar
+  appName: 24,
+  navLabel: 20,
+  iconName: 32,
+  userName: 32,
+  // Cards (shared)
+  cardTitle: 40,
+  // KPI card
+  kpiLabel: 32,
+  kpiValue: 16,
+  trendChange: 10,
+  trendComparison: 24,
+  // Charts
+  axisLabel: 12,
+  seriesName: 24,
+  legendLabel: 24,
+  valueAffix: 4,
+  displayValue: 12,
+  centerValue: 10,
+  centerLabel: 16,
+  // Data table
+  columnLabel: 20,
+  tableCell: 32,
+  statusText: 16,
+  // Activity list
+  actor: 32,
+  action: 80,
+  time: 16,
+} as const;
+
+export type TextLimit = keyof typeof textLimits;

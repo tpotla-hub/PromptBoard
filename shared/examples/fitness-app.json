@@ -1,0 +1,93 @@
+{
+  "kind": "dashboard",
+  "schemaVersion": 1,
+  "title": "Member activity",
+  "subtitle": "Pulse Fitness app · All members",
+  "dateRange": "This week",
+  "theme": "light",
+  "accent": "#0D9488",
+  "sidebar": {
+    "appName": "Pulse",
+    "navItems": [
+      { "label": "Dashboard", "icon": "layout-dashboard", "active": true },
+      { "label": "Members", "icon": "users" },
+      { "label": "Workouts", "icon": "dumbbell" },
+      { "label": "Classes", "icon": "calendar" },
+      { "label": "Challenges", "icon": "trophy" },
+      { "label": "Reports", "icon": "file-text" }
+    ],
+    "user": { "name": "Jordan Lee" }
+  },
+  "rows": [
+    {
+      "components": [
+        {
+          "type": "kpi",
+          "label": "Workouts logged",
+          "value": "8,214",
+          "trend": { "direction": "up", "change": "12.0%", "comparison": "vs last week" }
+        },
+        {
+          "type": "kpi",
+          "label": "Avg. session",
+          "value": "42 min",
+          "trend": { "direction": "flat", "change": "0.0%", "comparison": "vs last week" }
+        },
+        {
+          "type": "kpi",
+          "label": "Active members",
+          "value": "3,106",
+          "trend": { "direction": "down", "change": "2.4%", "comparison": "vs last week" }
+        }
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "lineChart",
+          "span": "1/2",
+          "title": "Daily active members",
+          "xLabels": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+          "series": [{ "name": "Members", "values": [1840, 1925, 1790, 1880, 1610, 2240, 2105] }]
+        },
+        {
+          "type": "barChart",
+          "span": "1/2",
+          "title": "Avg. minutes by class",
+          "bars": [
+            { "label": "Yoga", "value": 55 },
+            { "label": "HIIT", "value": 32 },
+            { "label": "Spin", "value": 45 },
+            { "label": "Strength", "value": 48 },
+            { "label": "Pilates", "value": 50 },
+            { "label": "Boxing", "value": 38 }
+          ],
+          "ySuffix": " min"
+        }
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "donutChart",
+          "span": "1/3",
+          "title": "Workout types",
+          "segments": [
+            { "label": "Strength", "value": 3120, "displayValue": "3,120" },
+            { "label": "Cardio", "value": 2560, "displayValue": "2,560" },
+            { "label": "Yoga", "value": 1480, "displayValue": "1,480" },
+            { "label": "Mobility", "value": 1054, "displayValue": "1,054" }
+          ],
+          "centerValue": "8,214",
+          "centerLabel": "Workouts"
+        },
+        {
+          "type": "activityList",
+          "span": "2/3",
+          "title": "Challenge activity",
+          "items": []
+        }
+      ]
+    }
+  ]
+}

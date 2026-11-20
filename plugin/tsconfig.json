@@ -2,7 +2,8 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2020"],
-    "typeRoots": ["../node_modules/@figma", "../node_modules/@types"]
+    // Only Figma's types: code.ts runs in Figma's sandbox, not Node.js or a browser.
+    "types": ["@figma/plugin-typings"]
   },
   "include": ["src"]
 }

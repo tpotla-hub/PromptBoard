@@ -1,7 +1,8 @@
 # PromptBoard Design Spec (v1: Dashboards)
 
 This is the **source of truth for how PromptBoard output looks**. The renderer
-(roadmap Phase 3) draws exactly what this spec describes.
+(roadmap Phase 3) draws exactly what this spec describes. The JSON format that
+carries the data is defined in `shared/src/schema/` (see §6).
 `shared/src/tokens.ts` holds the same values as typed constants. Change both
 together. If they disagree, this document wins.
 
@@ -203,7 +204,8 @@ Every component except the sidebar and top bar is a card.
 
 ### 4.2 Empty state
 
-Shown when a component has no data (empty `rows`, `items`, `series`, etc.):
+Shown when a component's list is empty (`bars`, `segments`, table `rows`, activity
+`items`). A line chart always has data, so it has no empty state.
 
 - The header stays.
 - The body becomes a frame at least **160** tall, with centred text "No data yet"
@@ -214,8 +216,14 @@ collapse and break the layout.
 
 ### 4.3 "View all" link
 
-When a list is cut short, show "View all" (`label`, `accent`) on the right of the
-card header.
+When a data table or activity list has `viewAll: true`, show "View all" (`label`,
+`accent`) on the right of the card header. It means "there's more data than shown".
+
+Lists are never cut by the renderer. The schema rejects lists over their limit,
+so the AI must pick the items to show and set `viewAll` itself.
+
+**Why:** in Phase 4 invalid output triggers a retry with the error message sent
+back to the AI. Silently cutting lists would hide mistakes instead of fixing them.
 
 ### 4.4 Data formatting rule
 
@@ -228,7 +236,31 @@ card header.
 currency and locale logic out of the plugin and matches the core principle: the
 AI decides *what*, the renderer decides *how*.
 
-### 4.5 Icons
+### 4.5 Text limits
+
+Every text field has a maximum length (`textLimits` in `tokens.ts`), sized so the
+text fits its slot at its type style. The schema rejects anything longer, so long
+AI output can't break a layout.
+
+| Slot | Max chars | Slot | Max chars |
+|---|---|---|---|
+| Page title | 40 | Card title | 40 |
+| Page subtitle | 80 | KPI label | 32 |
+| Date range | 24 | KPI value | 16 |
+| App name | 24 | Trend change | 10 |
+| Nav label | 20 | Trend comparison | 24 |
+| User name | 32 | Axis label | 12 |
+| Series / legend label | 24 | Chart prefix / suffix | 4 |
+| Donut display value | 12 | Donut centre value | 10 |
+| Donut centre label | 16 | Table column label | 20 |
+| Table cell | 32 | Status badge text | 16 |
+| Activity actor | 32 | Activity action | 80 |
+| Activity time | 16 | Icon name | 32 |
+
+Even within the limit, text that still doesn't fit (e.g. a narrow table column)
+is truncated with "…" as described per component.
+
+### 4.6 Icons
 
 Icons are a **16×16** slot coloured with `textMuted` (or `accent` when active).
 Where the icons come from (most likely a small, fixed set of Lucide SVGs) is
@@ -268,11 +300,12 @@ the remaining space in its parent.
 | Spacer | Fill height | Pushes the user row to the bottom |
 | User row | Horizontal, gap **12** | 32 avatar (initials, `small` Medium, `accent` 12% fill, `accent` text) + name (`label`, `text`) |
 
-**Data:** `productName`, `navItems[{ label, icon, active }]`, `user{ name }`
+**Data:** `appName`, `navItems[{ label, icon?, active? }]` (4–8 items), `user?{ name }`
 
 **States:**
-- Exactly one item is active. If none is marked active, the first one is.
-- **4–8 nav items.** If more are given, the extras are dropped.
+- At most one item is marked active (the schema rejects more). If none is, the
+  first one is shown as active.
+- Without `user`, the user row is hidden.
 
 ### 5.2 Top bar
 
@@ -291,7 +324,8 @@ the remaining space in its parent.
 | Date range pill | Horizontal, fixed **32** tall, padding x **12**, gap **8**, radius `md`, 1px `border` | Text (`label`, `text`) + chevron icon (`textMuted`) |
 | Avatar | 32×32, radius `full` | Same as the sidebar avatar |
 
-**Data:** `title`, `subtitle?`, `dateRange` (e.g. `"Last 30 days"`)
+**Data:** `title`, `subtitle?`, `dateRange?` (e.g. `"Last 30 days"`). These are
+top-level dashboard fields. Without `dateRange`, the pill is hidden.
 
 **States:**
 - With a subtitle, the title block holds two lines. Title is 24/32 and subtitle
@@ -314,18 +348,25 @@ the remaining space in its parent.
 | Label | Hug | `label`, `textMuted` |
 | Value | Hug | `bigNumber`, `text` |
 | Trend row | Horizontal, gap **8**, centred vertically | — |
-| Trend badge | Horizontal, fixed **20** tall, padding x **8**, gap **4**, radius `sm` | Arrow + change (`small` Medium); colour and 12% background by direction |
+| Trend badge | Horizontal, fixed **20** tall, padding x **8**, gap **4**, radius `sm` | Arrow + change (`small` Medium); colour and 12% background by meaning (see states) |
 | Comparison | Hug | `small`, `textMuted` |
 
-**Data:** `label`, `value` (string), `trend?{ direction: "up" | "down" | "flat", change (string, e.g. "12.4%"), comparison (string, e.g. "vs last month") }`
+**Data:** `label`, `value` (string), `trend?{ direction: "up" | "down" | "flat", change (string, e.g. "12.4%"), comparison? (string, e.g. "vs last month"), upIsGood? (default true) }`
 
 **States:**
-- **Up:** `positive` badge with ↑. **Down:** `negative` badge with ↓.
-- **Flat:** `textMuted` text on `border` background, with →.
-- **No trend:** the trend row is hidden.
+- The **arrow** always shows direction: ↑ up, ↓ down, → flat.
+- The **colour** shows whether the change is good, using `upIsGood`:
 
-"Up" always means the number went up. Whether that's good (revenue) or bad
-(churn) is out of v1 scope. The badge colour follows direction.
+| Direction | `upIsGood: true` (default, e.g. revenue) | `upIsGood: false` (e.g. churn, costs) |
+|---|---|---|
+| Up | `positive` | `negative` |
+| Down | `negative` | `positive` |
+| Flat | `textMuted` on `border` | `textMuted` on `border` |
+
+- **No trend:** the trend row is hidden. **No comparison:** only the badge shows.
+
+**Why separate direction and meaning:** a rising churn rate is bad news. Colouring
+by direction alone would show it in green and mislead the reader.
 
 ### 5.4 Line chart card
 
@@ -353,13 +394,13 @@ the remaining space in its parent.
 
 No area fill, point markers or gradients.
 
-**Data:** `title`, `xLabels[]`, `series[{ name, values[] }]` (1–2 series; each `values` has the same length as `xLabels`), optional `yPrefix` / `ySuffix` (e.g. `"$"`, `"k"`)
+**Data:** `title`, `xLabels[]` (2–24), `series[{ name, values[] }]` (1–2 series; each `values` has the same length as `xLabels`), optional `yPrefix` / `ySuffix` (e.g. `"$"`, `"k"`)
 
 **States:**
 - **1 series:** no legend.
 - **2 series:** legend shown; the first series is primary.
 - **Many x labels (> 12):** show every second label.
-- **Empty:** empty state (4.2).
+- No empty state: a line chart always has at least 2 points.
 
 ### 5.5 Bar chart card
 
@@ -375,8 +416,7 @@ No area fill, point markers or gradients.
 **States:**
 - **Few bars (3–5):** bars hit the 40 max width and the group is centred.
 - **Many bars (6–12):** bars narrow to fit.
-- **More than 12:** the first 12 are shown.
-- **Empty:** empty state.
+- **Empty:** empty state. (1–2 bars or more than 12 are rejected by the schema.)
 
 ### 5.6 Donut chart card
 
@@ -402,11 +442,18 @@ No area fill, point markers or gradients.
 The centre total uses `sectionTitle` rather than `bigNumber` because 32px text
 crowds a 112px hole.
 
-**Data:** `title`, `segments[{ label, value: number, displayValue? }]`, `centerLabel?` (e.g. `"Total"`). The renderer computes percentages and the total.
+**Data:** `title`, `segments[{ label, value: number, displayValue? }]` (empty or 2–6), `centerValue?` (formatted total, e.g. `"$48k"`), `centerLabel?` (e.g. `"Total"`).
+
+- The renderer computes the percentages.
+- The legend shows `displayValue`, or the raw number if it's missing.
+- The centre shows `centerValue`. Without it, the centre shows only `centerLabel`,
+  or nothing. The renderer doesn't format a total itself, because only the AI
+  knows the currency or unit.
 
 **States:**
-- **2–4 segments:** shown as given.
-- **5 or more:** the largest 4 are shown, and the rest are summed into "Other".
+- **2–4 segments:** shown as given, sorted largest first.
+- **5–6 segments:** the largest 4 are shown, and the rest are summed into "Other"
+  (its legend value is the raw sum).
 - **Empty, or all values 0:** empty state.
 
 ### 5.7 Data table
@@ -433,11 +480,19 @@ crowds a 112px hole.
 | Number cell | Right-aligned (header too) | `body`, `text` |
 | Status cell | Badge: fixed **20** tall, padding x **8**, radius `sm` | `small` Medium; tone `positive`/`negative`/`neutral` → that colour + 12% background (`neutral` = `textMuted` on `border`) |
 
-**Data:** `title`, `columns[{ key, label, type: "text" | "number" | "status" }]` (2–5 columns), `rows[]` (each row maps column keys to strings; status cells are `{ text, tone }`)
+**Data:** `title`, `columns[{ label, type: "text" | "number" | "status" }]` (2–5 columns), `rows[{ cells[] }]` (0–8 rows), `viewAll?`
+
+- Each row has one cell per column, in column order.
+- Cells are strings, except in status columns, where they are
+  `{ text, tone: "positive" | "negative" | "neutral" }`.
+
+**Why cells are an ordered array, not `{ columnKey: value }`:** the AI's
+structured output handles fixed-shape arrays more reliably than objects with
+arbitrary keys, and the schema can check that each row has the right number of
+cells.
 
 **States:**
-- **1–8 rows:** all shown.
-- **More than 8:** the first 8 are shown, plus "View all" in the header.
+- **1–8 rows:** all shown; `viewAll: true` adds the "View all" link.
 - **Empty:** the header row is kept and the empty state shows below it.
 
 ### 5.8 Activity list
@@ -460,21 +515,54 @@ crowds a 112px hole.
 | Avatar | 32×32, radius `full`, initials centred | `accent` 12% fill, initials `small` Medium `accent` |
 | Text block | Vertical, fill width, gap **4** | Line 1: actor (`body` Medium 500, `text`) + action (`body`, `textMuted`), max **2 lines**, truncated with "…"; Line 2: time (`small`, `textMuted`) |
 
-**Data:** `title`, `items[{ actor, action, time }]` (e.g. `{ actor: "Jane Doe", action: "placed order #1042", time: "2 min ago" }`). Initials come from `actor`.
+**Data:** `title`, `items[{ actor, action, time }]` (0–6 items, e.g. `{ actor: "Jane Doe", action: "placed order #1042", time: "2 min ago" }`), `viewAll?`. Initials come from `actor`.
 
 **States:**
-- **1–6 items:** all shown.
-- **More than 6:** the first 6 are shown, plus "View all".
+- **1–6 items:** all shown; `viewAll: true` adds the "View all" link.
 - **Long text:** cut at 2 lines.
 - **Empty:** empty state.
 
 ---
 
-## 6. Not in v1
+## 6. Schema
+
+The JSON the AI produces and the renderer reads is defined with Zod in
+`shared/src/schema/`. Every limit in it (list lengths, text lengths, spans) is
+imported from `tokens.ts`, so this spec, the tokens and the schema can't drift
+apart.
+
+```
+Dashboard
+  kind: "dashboard", schemaVersion: 1
+  title, subtitle?, dateRange?          → top bar (5.2)
+  theme: "light" | "dark"
+  accent?: "#RRGGBB"                    → defaults to #3E63DD
+  sidebar: { appName, navItems[4–8], user? }                 (5.1)
+  rows[1–6]: { components[1–4] }        → each row is a horizontal group of cards (§3)
+
+Component: one of (chosen by its "type" field)
+  kpi · lineChart · barChart · donutChart · dataTable · activityList   (5.3–5.8)
+  each with an optional span: "1/4" | "1/3" | "1/2" | "2/3" | "3/4" | "1/1"
+```
+
+**Span rule:** within a row, give every component a span or none. If all have
+one, they must add up to 1. With none, the cards get equal widths.
+
+**Adding a component type** (e.g. v2 website sections):
+1. Describe it in this spec.
+2. Add its limits to `tokens.ts`.
+3. Add a schema file in `shared/src/schema/components/` and list it in
+   `components/index.ts`.
+
+Example dashboards live in `shared/examples/`; `npm run test:schema` validates
+them.
+
+---
+
+## 7. Not in v1
 
 - Sparklines or mini-charts in KPI cards, buttons, filters or tabs on cards,
   tooltips, chart point markers, area fills.
-- "Good vs bad" direction per metric (e.g. churn going up is red).
 - Website page sections. Those are v2 and will reuse these tokens. Website
   layout values will go in a `layout.website` group next to `layout.dashboard`.
 
