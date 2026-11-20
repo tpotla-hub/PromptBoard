@@ -1,0 +1,100 @@
+# PromptBoard
+
+A Figma plugin that turns a plain-English prompt (e.g. "Dark analytics dashboard for an
+e-commerce store with revenue, orders, and a top-products table") into a **fully editable
+dashboard design**: real Figma layers (frames, auto-layout, text, components), not an image.
+
+Goal: a **portfolio piece** that shows LLM integration, backend work and the Figma Plugin API
+working end to end. It is not a commercial product.
+
+**Full project overview: `docs/PROJECT.pdf`.** Check it when you need more detail on scope,
+the reasons behind a decision, or the roadmap.
+
+## Core principle
+
+**The AI decides *what* goes on the dashboard; our renderer decides *how* it looks.**
+The LLM never draws shapes or writes Figma code. It returns structured JSON in our schema,
+and the plugin renders it with prebuilt components and auto-layout.
+
+## Request flow
+
+1. User types a prompt in the plugin UI.
+2. Plugin sends the prompt to our backend (Hono).
+3. Backend asks the LLM to describe the dashboard as JSON in our schema.
+4. Backend validates the JSON with Zod; invalid output triggers a retry.
+5. Plugin receives valid JSON and renders each part with prebuilt components + auto-layout.
+6. User gets an editable dashboard on the canvas.
+
+## v1 scope
+
+- **In:** desktop dashboards only; ~8–10 components (sidebar, top bar, KPI card, bar chart,
+  line chart, donut chart, data table, activity list); light/dark themes with one accent
+  color; realistic placeholder data; prompt box, generate button, loading and error states.
+- **Out (future work):** landing pages/mobile/marketing sites, arbitrary/custom components,
+  importing the user's design system, real data sources, accounts/payments/history.
+
+Keep the scope narrow. Don't add out-of-scope features without asking.
+
+## Tech stack
+
+| Part | Choice |
+|---|---|
+| Language | TypeScript everywhere |
+| Plugin logic | Figma Plugin API + `@figma/plugin-typings` |
+| Plugin UI | Plain HTML/CSS (+ TypeScript later). **No React** unless the UI grows |
+| Bundler | esbuild (Figma needs single-file bundles) |
+| Schema/validation | Zod, in `shared/` |
+| Backend | Node.js + TypeScript with Hono |
+| Hosting | Vercel or Cloudflare Workers (serverless) |
+| AI | LLM API with structured output (Claude or OpenAI) |
+
+## Repo structure (npm workspaces monorepo)
+
+```
+plugin/   Figma plugin: canvas renderer (src/code.ts) + prompt UI (src/ui.html)
+          manifest.json → dist/code.js, dist/ui.html; bundled by build.mjs (esbuild)
+server/   Backend that calls the LLM; holds the API key (empty until Phase 4)
+shared/   @promptboard/shared: the Zod dashboard schema (src/schema.ts), used by
+          plugin AND server. Exports TS source directly (no build step).
+design/   Notes and exports of the hand-made dashboards
+docs/     PROJECT.pdf, case study, screenshots, diagrams
+```
+
+- `tsconfig.base.json` at the root holds shared compiler settings; each package extends it.
+- `code.ts` runs in Figma's sandbox (canvas access, no DOM). `ui.html` runs in an iframe
+  (DOM, no canvas). They communicate via `postMessage`.
+- Figma's UI iframe can't load external script files. When the UI gets TypeScript, bundle it
+  and inline it into `ui.html` in `build.mjs`.
+
+## Key decisions (don't reverse without discussion)
+
+- **Figma plugin, not a website.** The REST API can't easily create designs; a plugin can.
+- **AI outputs structured JSON, not drawings or code.** Output stays consistent and on-brand,
+  and broken output is caught before rendering.
+- **Prebuilt components arranged by the AI**, not free-placed rectangles.
+- **Renderer first, AI second.** A good renderer makes AI bugs easy to see.
+- **The API key lives only on the backend.** Never put it in plugin code, which ships to users.
+- **One repo, TypeScript everywhere**, so plugin and server share one schema.
+
+## Roadmap
+
+1. Design 2–3 dashboards by hand in Figma, producing a small component library.
+2. Define the schema: each hand-made dashboard can be expressed in it.
+3. Build the renderer with no AI: a hardcoded description renders cleanly. Hardest phase.
+4. Add the AI: backend calls the LLM, validates the result with Zod, retries on failure.
+5. Polish: prompt UI, theme/color picker, loading/error states, realistic data.
+6. Package for the portfolio: README, demo GIF, case study, maybe Figma Community.
+
+**Current status:** monorepo skeleton set up; the plugin shows a "PromptBoard" window.
+
+## Commands (run from the repo root)
+
+```
+npm install         # install all workspaces
+npm run build       # bundle plugin → plugin/dist
+npm run dev         # rebuild plugin on save
+npm run typecheck   # tsc --noEmit across all packages (esbuild doesn't type-check)
+```
+
+Load in Figma desktop: Plugins → Development → Import plugin from manifest… →
+`plugin/manifest.json`.
