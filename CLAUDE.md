@@ -30,10 +30,28 @@ and the plugin renders it with prebuilt components and auto-layout.
 - **In:** desktop dashboards only; ~8–10 components (sidebar, top bar, KPI card, bar chart,
   line chart, donut chart, data table, activity list); light/dark themes with one accent
   color; realistic placeholder data; prompt box, generate button, loading and error states.
-- **Out (future work):** landing pages/mobile/marketing sites, arbitrary/custom components,
-  importing the user's design system, real data sources, accounts/payments/history.
+- **Out of v1:** website pages (planned for v2, see below), mobile screens,
+  arbitrary/custom components, importing the user's design system, real data sources,
+  accounts/payments/history.
 
 Keep the scope narrow. Don't add out-of-scope features without asking.
+
+## v2: website pages (planned, not started)
+
+v2 will extend PromptBoard to website pages: navbar, hero, product grid, about, gallery,
+CTA and footer. It will use the **same pipeline** (prompt → LLM → Zod-validated JSON →
+renderer).
+
+**Don't build anything for websites yet.** But design v1 so v2 only *adds* things:
+- **Schema:** model components as a discriminated union on a `type` field, so a new
+  component is one new variant. Keep page-level structure (theme, layout, sections) separate
+  from dashboard-specific parts, so a `website` page kind can be added next to `dashboard`
+  later.
+- **Renderer:** map each component `type` to its own render function through a registry or
+  lookup, not one big `switch` mixed with layout code. Adding a component type should mean
+  adding a schema variant and a render function, not changing the existing ones.
+- Share theme tokens (colors, spacing, type sizes) across all components, so website
+  sections reuse the same theming.
 
 ## Tech stack
 
@@ -72,6 +90,8 @@ docs/     PROJECT.pdf, case study, screenshots, diagrams
 - **AI outputs structured JSON, not drawings or code.** Output stays consistent and on-brand,
   and broken output is caught before rendering.
 - **Prebuilt components arranged by the AI**, not free-placed rectangles.
+- **Dashboards first, websites in v2.** A narrow v1 done well beats a broad, rough one.
+  Keep the schema and renderer extensible so website sections can be added later.
 - **Renderer first, AI second.** A good renderer makes AI bugs easy to see.
 - **The API key lives only on the backend.** Never put it in plugin code, which ships to users.
 - **One repo, TypeScript everywhere**, so plugin and server share one schema.
