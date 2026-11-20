@@ -121,3 +121,17 @@ export function text(o: TextOptions): TextNode {
   }
   return t;
 }
+
+/**
+ * A frame WITHOUT auto-layout, for content positioned by data values (chart
+ * plots and axis labels). Children are placed with x/y and use constraints so
+ * they stretch or scale if a designer resizes the frame.
+ */
+export function plainFrame(name: string, width: number, height: number): FrameNode {
+  const f = figma.createFrame();
+  f.name = name;
+  f.fills = [];
+  f.clipsContent = false;
+  f.resize(width, height);
+  return f;
+}

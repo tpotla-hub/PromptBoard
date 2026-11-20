@@ -5,13 +5,17 @@
 
 import type { Component, ComponentType } from "@promptboard/shared";
 import type { RenderContext } from "../theme";
+import { renderBarChart } from "./barChart";
 import { renderKpiCard } from "./kpiCard";
+import { renderLineChart } from "./lineChart";
 import { renderPlaceholderCard } from "./placeholderCard";
 
 type Renderer<T extends Component> = (ctx: RenderContext, component: T, width: number) => FrameNode;
 
 const renderers: { [K in ComponentType]?: Renderer<Extract<Component, { type: K }>> } = {
   kpi: renderKpiCard,
+  lineChart: renderLineChart,
+  barChart: renderBarChart,
 };
 
 export function renderComponent(ctx: RenderContext, component: Component, width: number): FrameNode {

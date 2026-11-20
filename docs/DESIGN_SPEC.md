@@ -385,15 +385,25 @@ by direction alone would show it in green and mislead the reader.
 | Part | Layout | Style |
 |---|---|---|
 | Card | Card base | — |
-| Header | Card header; legend on the right **only when there are 2 series** | Legend item: 8px dot or short dash + name (`small`, `textMuted`), gap **12** |
+| Header | Card header; legend on the right **only when there are 2 series** | Legend items gap **12**; each item is an 8px accent dot (primary) or a short dash matching the comparison line, then the name (`small`, `textMuted`), gap **8** |
 | Plot area | Fill width, fixed **240** tall | — |
-| Gridlines | **4** horizontal lines, evenly spaced, from 0 to a rounded max | 1px `border` |
-| Y labels | Left column, fixed **40** wide, right-aligned, centred on each gridline | `small`, `textMuted` |
-| X labels | Below the plot, gap **8**, evenly spaced | `small`, `textMuted` |
-| Primary series | Polyline through the points | 2px `accent`, round joins |
+| Gridlines | **4** horizontal lines, evenly spaced, from 0 to a rounded max (see *Axis rules* below) | 1px `border` |
+| Y labels | Left column, fixed **40** wide, **8** from the plot, right-aligned, centred on each gridline | `small`, `textMuted` |
+| X labels | Below the plot, gap **8**, centred under their points; the first and last align to the plot edges | `small`, `textMuted`, truncated with "…" |
+| Primary series | One vector path through the points, which run edge to edge across the plot | 2px `accent`, round joins and caps; drawn on top |
 | Comparison series | Polyline | 2px `textMuted`, dashed 4/4 |
 
 No area fill, point markers or gradients.
+
+**Axis rules** (shared with the bar chart):
+- The axis max is the data max rounded up to a tidy step: the step is 1, 1.5, 2,
+  2.5, 3, 4, 5, 6 or 8 × a power of ten, so labels read like 0 / 30 / 60 / 90.
+  All-zero data gets a 0–3 axis.
+- Labels add `yPrefix` / `ySuffix` (`$30k`, `45 min`); zero is just `$0` / `0`.
+  Without a suffix, values ≥ 10,000 are shortened (`12k`, `1.2M`).
+- Plot, Y axis and X labels are plain frames (shapes are placed by value);
+  everything around them is auto-layout. Shapes use constraints, so the chart
+  stretches if a designer resizes the card.
 
 **Data:** `title`, `xLabels[]` (2–24), `series[{ name, values[] }]` (1–2 series; each `values` has the same length as `xLabels`), optional `yPrefix` / `ySuffix` (e.g. `"$"`, `"k"`)
 
@@ -408,9 +418,9 @@ No area fill, point markers or gradients.
 | Part | Layout | Style |
 |---|---|---|
 | Card | Card base | — |
-| Plot area | Fill width, fixed **240** tall; same gridlines and y labels as the line chart | — |
-| Bars | Vertical bars from the baseline; equal widths; gap between bars = 40% of bar width; max **40** wide, centred as a group if narrower | `accent`, top corners radius `sm` |
-| X labels | Centred under each bar, gap **8** | `small`, `textMuted`, truncated with "…" if too long |
+| Plot area | Fill width, fixed **240** tall; same gridlines, y labels and axis rules as the line chart | — |
+| Bars | Vertical bars from the baseline; equal widths; gap between bars = 40% of bar width; max **40** wide, centred as a group if narrower. A 0 value draws no bar (its label stays) | `accent`, top corners radius `sm` |
+| X labels | Centred under each bar, gap **8**; each may use bar width + gap, never past the plot edge | `small`, `textMuted`, truncated with "…" if too long |
 
 **Data:** `title`, `bars[{ label, value }]` (3–12 bars), optional `yPrefix` / `ySuffix`
 

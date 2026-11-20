@@ -26,3 +26,19 @@ export function cardHeader(ctx: RenderContext, title: string, right?: SceneNode 
   if (right) append(header, right);
   return header;
 }
+
+/**
+ * Empty state (DESIGN_SPEC.md §4.2): replaces the body when a component's list
+ * is empty. At least 160 tall, so the card keeps its size and the row stays even.
+ */
+export function emptyState(ctx: RenderContext): FrameNode {
+  const body = frame({
+    name: "Empty state",
+    direction: "VERTICAL",
+    minHeight: card.emptyMinHeight,
+    align: "CENTER",
+    crossAlign: "CENTER",
+  });
+  append(body, text({ name: "Message", content: "No data yet", style: "body", fills: ctx.paint("textMuted") }));
+  return body;
+}

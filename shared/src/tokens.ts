@@ -190,6 +190,16 @@ export const avatarSize = 32;
 /* Component-specific constants (see DESIGN_SPEC.md, "Components")      */
 /* ------------------------------------------------------------------ */
 
+/** Plot and axes shared by the line and bar charts (DESIGN_SPEC.md §5.4–5.5). */
+const chartAxes = {
+  plotHeight: 240,
+  /** Horizontal gridlines from 0 to a rounded max, evenly spaced. */
+  gridlines: 4,
+  yAxisLabelWidth: 40,
+  /** Between the plot and its axis labels (below it and to its left). */
+  axisLabelGap: space[2],
+} as const;
+
 export const components = {
   sidebar: {
     padding: space[4],
@@ -219,15 +229,16 @@ export const components = {
     badgeGap: space[1],
     badgeHeight: 20,
   },
+  /** Shared by the line and bar charts (same plot, gridlines and axes). */
+  chart: chartAxes,
   lineChart: {
-    plotHeight: 240,
-    gridlines: 4,
+    ...chartAxes,
     lineWidth: 2,
     comparisonDash: [4, 4],
-    yAxisLabelWidth: 40,
-    axisLabelGap: space[2],
     legendGap: space[3],
     legendDotSize: 8,
+    /** Between a legend marker (dot or dash) and its name. */
+    legendMarkerGap: space[2],
     minSeries: 1,
     maxSeries: 2,
     minPoints: 2,
@@ -236,14 +247,12 @@ export const components = {
     maxXLabels: 12,
   },
   barChart: {
-    plotHeight: 240,
-    gridlines: 4,
+    ...chartAxes,
     minBars: 3,
     maxBars: 12,
     barGapRatio: 0.4, // gap between bars as a fraction of bar width
     maxBarWidth: 40,
     barRadius: radius.sm,
-    axisLabelGap: space[2],
   },
   donutChart: {
     diameter: 160,

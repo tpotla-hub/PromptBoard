@@ -41,12 +41,7 @@ export function renderPlaceholderCard(ctx: RenderContext, component: Component, 
 
 /** Rough body height of the finished component, from tokens. */
 function estimatedBodyHeight(c: Component): number {
-  const axisLabels = components.lineChart.axisLabelGap + typography.small.lineHeight;
   switch (c.type) {
-    case "lineChart":
-      return components.lineChart.plotHeight + axisLabels;
-    case "barChart":
-      return c.bars.length ? components.barChart.plotHeight + axisLabels : card.emptyMinHeight;
     case "donutChart":
       return c.segments.length ? components.donutChart.diameter : card.emptyMinHeight;
     case "dataTable": {
@@ -59,7 +54,7 @@ function estimatedBodyHeight(c: Component): number {
       const item = Math.max(avatarSize, typography.body.lineHeight + a.textGap + typography.small.lineHeight);
       return c.items.length * item + (c.items.length - 1) * a.itemGap;
     }
-    case "kpi":
-      return card.emptyMinHeight; // KPI cards are fully built; never used
+    default:
+      return card.emptyMinHeight; // types that are already built never get here
   }
 }
