@@ -1,0 +1,482 @@
+# PromptBoard Design Spec (v1: Dashboards)
+
+This is the **source of truth for how PromptBoard output looks**. The renderer
+(roadmap Phase 3) draws exactly what this spec describes.
+`shared/src/tokens.ts` holds the same values as typed constants. Change both
+together. If they disagree, this document wins.
+
+All sizes are in px.
+
+---
+
+## 1. Style principles
+
+The goal is **restrained and professional**, in the spirit of Linear and Stripe,
+and deliberately not the generic AI-dashboard look.
+
+| Principle | Rule | Why |
+|---|---|---|
+| Borders, not shadows | Cards are a `surface` fill with a 1px `border` on a slightly tinted `background`. No drop shadows, glows or blur. | Heavy shadows and glows are the clearest sign of a template look. Borders read as precise and calm. |
+| One accent, used rarely | Accent appears only in: the active nav item, the primary chart series, donut segments, bar fills and "View all" links. | When everything is highlighted, nothing is. A rare accent points the eye at what matters. |
+| Numbers first | Key numbers use `text` at the largest size. Labels around them use `textMuted`. | People read dashboards for the numbers, so the hierarchy leads straight to them. |
+| Flat colour only | No gradients, glassmorphism, emoji or decorative illustrations. | Flat colour stays sharp, works in both themes and is easy to edit in Figma. |
+| Few weights | Inter Regular (400), Medium (500), Semi Bold (600) only. No Bold. | Hierarchy comes from size and colour, which looks calmer than heavy type. |
+| Generous whitespace | 24px card padding, 24px between cards, 32px around content. | Space is what makes a dense data screen feel calm instead of cramped. |
+
+### Where colour is allowed
+
+| Colour | Allowed uses | Never |
+|---|---|---|
+| `accent` | Active nav item (icon + 12% tinted background), primary chart line, bars, donut segments, "View all" links, avatar tint (12%) | Page or card backgrounds, KPI values, body text, borders |
+| `positive` / `negative` | Trend badges, table status badges | Chart series, titles, large areas |
+| Everything else | Neutrals (`background`, `surface`, `border`, `text`, `textMuted`) | — |
+
+---
+
+## 2. Tokens
+
+### 2.1 Spacing
+
+A 4/8 grid. Token names are the value divided by 4, so the name always tells you
+the size.
+
+| Token | `space[0]` | `space[1]` | `space[2]` | `space[3]` | `space[4]` | `space[6]` | `space[8]` | `space[12]` |
+|---|---|---|---|---|---|---|---|---|
+| Value | 0 | 4 | 8 | 12 | 16 | 24 | 32 | 48 |
+
+**Why:** a 4/8 grid makes everything line up, and a small fixed set stops
+one-off values (13, 18, 22…) from creeping in. Every padding and gap in this
+spec comes from this table.
+
+### 2.2 Corner radius
+
+| Token | Value | Used for |
+|---|---|---|
+| `sm` | 4 | Badges, status pills, bar tops |
+| `md` | 6 | Small controls (date range pill, nav items) |
+| `lg` | 8 | Cards |
+| `full` | 9999 | Avatars, legend dots |
+
+**Why:** small radii read as professional tools. Large radii (16px and up) read
+as consumer apps or AI templates.
+
+### 2.3 Typography
+
+Font: **Inter** (free, built into Figma, designed for screens).
+
+| Token | Size | Line height | Weight | Letter spacing | Used for |
+|---|---|---|---|---|---|
+| `pageTitle` | 24 | 32 | 600 Semi Bold | -1% | Top bar title |
+| `sectionTitle` | 16 | 24 | 600 Semi Bold | 0 | Card titles |
+| `bigNumber` | 32 | 40 | 600 Semi Bold | -2% | KPI values, donut centre total |
+| `body` | 14 | 20 | 400 Regular | 0 | Table cells, activity text, product name |
+| `label` | 13 | 20 | 500 Medium | 0 | KPI labels, nav items, table headers, legend labels |
+| `small` | 12 | 16 | 400 Regular | 0 | Axis labels, timestamps, trend text, badges |
+
+**Why:** six styles cover every element, and each has one clear job. Large text
+gets slightly tighter letter spacing, a standard correction that makes big
+numbers look solid rather than loose.
+
+### 2.4 Colour
+
+Eight semantic tokens per theme. Components refer only to these names, never to
+raw hex values, so switching theme means swapping one set of values.
+
+| Token | Light | Dark | Role |
+|---|---|---|---|
+| `background` | `#F7F7F8` | `#0B0B0D` | Page behind the cards |
+| `surface` | `#FFFFFF` | `#141417` | Cards, sidebar, top bar |
+| `border` | `#E4E4E7` | `#26262B` | 1px borders, dividers, gridlines |
+| `text` | `#18181B` | `#EDEDEF` | Primary text, key numbers |
+| `textMuted` | `#71717A` | `#8B8B93` | Labels, axes, timestamps |
+| `accent` | `#3E63DD` | `#3E63DD` | Default; **replaced by the user's choice** |
+| `positive` | `#15803D` | `#3FB950` | Upward trends, good statuses |
+| `negative` | `#B42318` | `#F85149` | Downward trends, bad statuses |
+
+**Why these neutrals:** slightly cool greys, never pure black or white. Pure
+`#000` on `#FFF` is harsh, and these feel calmer while staying high-contrast.
+
+**Why this default accent:** a muted blue, deliberately not the purple-to-pink
+common in AI products.
+
+**Accessibility:** `textMuted`, `positive` and `negative` all reach WCAG AA
+(≥ 4.5:1) on `surface` in both themes, so muted and status text stays readable.
+
+#### Swappable accent
+
+The user picks **one** hex colour. Everything accent-related derives from it with
+opacity, so any accent works in both themes without extra values:
+
+| Derived use | Value |
+|---|---|
+| Tinted background (active nav item, avatar) | accent at **12%** opacity |
+| Donut segments, in order | accent at **100%, 70%, 45%, 25%**; a 5th "Other" segment uses `textMuted` |
+| Trend and status badge backgrounds | `positive` / `negative` at **12%** opacity |
+
+---
+
+## 3. Page layout
+
+```
+┌──────────┬──────────────────────────────────────────────────────┐
+│          │ Top bar (fill × 64)                                  │
+│ Sidebar  ├──────────────────────────────────────────────────────┤
+│ 240 ×    │  32 padding                                          │
+│ fill     │  ┌─────────┐ 24 ┌─────────┐ 24 ┌─────────┐ ← row      │
+│          │  │ KPI 1/3 │    │ KPI 1/3 │    │ KPI 1/3 │            │
+│          │  └─────────┘    └─────────┘    └─────────┘            │
+│          │  24                                                  │
+│          │  ┌──────────────────────┐ 24 ┌─────────┐              │
+│          │  │ Line chart 2/3       │    │ Donut   │              │
+│          │  └──────────────────────┘    └─────────┘              │
+│          │  …                                                   │
+└──────────┴──────────────────────────────────────────────────────┘
+               1440 wide · min 900 tall · grows with content
+```
+
+| Property | Value |
+|---|---|
+| Frame | **1440** wide (fixed); **900** minimum height, grows to fit content; fill `background` |
+| Sidebar | **240** wide (fixed), fills frame height |
+| Main column | Remaining **1200** wide; vertical auto-layout: top bar, then content |
+| Top bar | Fills width, **64** tall (fixed) |
+| Content area | Vertical auto-layout, padding **32**, **24** between rows |
+| Row | Horizontal auto-layout, fills width, **24** between cards |
+
+**Frame structure** (auto-layout tree):
+
+```
+Dashboard (horizontal, fixed 1440, hug height, min 900)
+├─ Sidebar (fixed 240, fill height)
+└─ Main (vertical, fill width, fill height)
+   ├─ Top bar (fill width, fixed 64)
+   └─ Content (vertical, fill width, hug height, padding 32, gap 24)
+      ├─ Row (horizontal, fill width, hug height, gap 24)
+      │  ├─ Card (fixed width from span, stretch height)
+      │  └─ …
+      └─ …
+```
+
+### How cards arrange in rows
+
+- Each card has a **span**: `1/4`, `1/3`, `1/2`, `2/3`, `3/4` or `1/1`. A row's
+  spans add up to 1.
+- Card width = `span × (1136 − 24 × (cardsInRow − 1))`, where 1136 is the
+  content width (1200 − 2 × 32). Examples:
+  - three × ⅓ → 362.67 each
+  - four × ¼ → 266 each
+  - two × ½ → 556 each
+  - ⅔ + ⅓ → 741.33 + 370.67
+  - ¾ + ¼ → 834 + 278
+  - full → 1136
+- Cards in a row **stretch to the tallest card** in that row, so rows have even
+  bottom edges.
+
+**Typical arrangement:**
+
+1. KPI row: 3–4 KPI cards (`1/3` or `1/4` each).
+2. Chart row: line or bar chart `2/3` + donut `1/3`, or two charts at `1/2`.
+3. Detail row: data table `2/3` + activity list `1/3`, or a full-width table.
+
+**Why fixed spans:** a few allowed widths keep every layout looking deliberate,
+even when the AI chooses the arrangement. This is the "prebuilt components, not
+free placement" decision applied to layout.
+
+**Why the frame grows:** real dashboards scroll. Cutting content at 900 would
+look broken, so 900 is a minimum, not a fixed size.
+
+---
+
+## 4. Shared conventions
+
+### 4.1 Card base
+
+Every component except the sidebar and top bar is a card.
+
+| Property | Value |
+|---|---|
+| Fill / border | `surface`, 1px `border` (inside) |
+| Radius | `lg` (8) |
+| Layout | Vertical auto-layout, padding **24**, gap **16** between header and body |
+| Width / height | Width from span; height hugs content, stretched to row height |
+| Header | Horizontal: title (`sectionTitle`, `text`) on the left; optional right side (legend or "View all") pushed to the right |
+
+### 4.2 Empty state
+
+Shown when a component has no data (empty `rows`, `items`, `series`, etc.):
+
+- The header stays.
+- The body becomes a frame at least **160** tall, with centred text "No data yet"
+  (`body`, `textMuted`).
+
+**Why:** cards keep their size and the row stays even, so an empty card doesn't
+collapse and break the layout.
+
+### 4.3 "View all" link
+
+When a list is cut short, show "View all" (`label`, `accent`) on the right of the
+card header.
+
+### 4.4 Data formatting rule
+
+- **Display values are pre-formatted strings** (e.g. `"$48,210"`, `"12.4%"`,
+  `"2 min ago"`). The renderer draws them as given.
+- **Chart values are plain numbers**, so the renderer can scale them. Axis
+  labels are given as strings, or derived by rounding.
+
+**Why:** the AI handles formatting and the renderer just draws. That keeps
+currency and locale logic out of the plugin and matches the core principle: the
+AI decides *what*, the renderer decides *how*.
+
+### 4.5 Icons
+
+Icons are a **16×16** slot coloured with `textMuted` (or `accent` when active).
+Where the icons come from (most likely a small, fixed set of Lucide SVGs) is
+decided in Phase 3. Components must render correctly with an empty placeholder
+slot.
+
+---
+
+## 5. Components
+
+Size terms: **fixed** = set size; **hug** = fits its content; **fill** = takes
+the remaining space in its parent.
+
+### 5.1 Sidebar
+
+```
+┌──────────────────────┐
+│ ▣ Acme Analytics     │  product row
+│                      │
+│ ▦ Overview      ◀ active (accent icon, 12% accent bg)
+│ ▦ Orders             │
+│ ▦ Customers          │  nav items
+│ ▦ Products           │
+│                      │
+│        (spacer)      │
+│ (AB) Alex Brown      │  user row
+└──────────────────────┘
+```
+
+| Part | Layout | Style |
+|---|---|---|
+| Sidebar frame | Vertical; fixed **240** wide, fill height; padding **16**, gap **24** between sections; right border 1px `border` | `surface` fill |
+| Product row | Horizontal, hug height, gap **12** | 24×24 `accent` square (radius `md`) + product name (`body` Semi Bold 600, `text`) |
+| Nav list | Vertical, fill width, gap **4** | — |
+| Nav item | Horizontal, fill width, fixed **36** tall, padding x **12**, gap **12**, centred vertically, radius `md` | Icon (`textMuted`) + label (`label`, `textMuted`) |
+| Nav item (active) | Same as nav item | Background `accent` 12%, icon `accent`, label `text` |
+| Spacer | Fill height | Pushes the user row to the bottom |
+| User row | Horizontal, gap **12** | 32 avatar (initials, `small` Medium, `accent` 12% fill, `accent` text) + name (`label`, `text`) |
+
+**Data:** `productName`, `navItems[{ label, icon, active }]`, `user{ name }`
+
+**States:**
+- Exactly one item is active. If none is marked active, the first one is.
+- **4–8 nav items.** If more are given, the extras are dropped.
+
+### 5.2 Top bar
+
+```
+┌────────────────────────────────────────────────────────────────┐
+│ Overview                               [ Last 30 days ▾ ] (AB) │
+│ Store performance at a glance                                  │
+└────────────────────────────────────────────────────────────────┘
+```
+
+| Part | Layout | Style |
+|---|---|---|
+| Top bar frame | Horizontal; fill width, fixed **64** tall; padding x **32**; space between; centred vertically; bottom border 1px `border` | `surface` fill |
+| Title block | Vertical, hug | Title (`pageTitle`, `text`); optional subtitle (`small`, `textMuted`) |
+| Right group | Horizontal, hug, gap **12** | — |
+| Date range pill | Horizontal, fixed **32** tall, padding x **12**, gap **8**, radius `md`, 1px `border` | Text (`label`, `text`) + chevron icon (`textMuted`) |
+| Avatar | 32×32, radius `full` | Same as the sidebar avatar |
+
+**Data:** `title`, `subtitle?`, `dateRange` (e.g. `"Last 30 days"`)
+
+**States:**
+- With a subtitle, the title block holds two lines. Title is 24/32 and subtitle
+  12/16, which fits in 64.
+- Without a subtitle, the title is centred alone.
+
+### 5.3 KPI card
+
+```
+┌──────────────────────────┐
+│ Revenue                  │  label
+│ $48,210                  │  value
+│ [↑ 12.4%] vs last month  │  trend
+└──────────────────────────┘
+```
+
+| Part | Layout | Style |
+|---|---|---|
+| Card | Card base, but gap **8** (no header) | — |
+| Label | Hug | `label`, `textMuted` |
+| Value | Hug | `bigNumber`, `text` |
+| Trend row | Horizontal, gap **8**, centred vertically | — |
+| Trend badge | Horizontal, fixed **20** tall, padding x **8**, gap **4**, radius `sm` | Arrow + change (`small` Medium); colour and 12% background by direction |
+| Comparison | Hug | `small`, `textMuted` |
+
+**Data:** `label`, `value` (string), `trend?{ direction: "up" | "down" | "flat", change (string, e.g. "12.4%"), comparison (string, e.g. "vs last month") }`
+
+**States:**
+- **Up:** `positive` badge with ↑. **Down:** `negative` badge with ↓.
+- **Flat:** `textMuted` text on `border` background, with →.
+- **No trend:** the trend row is hidden.
+
+"Up" always means the number went up. Whether that's good (revenue) or bad
+(churn) is out of v1 scope. The badge colour follows direction.
+
+### 5.4 Line chart card
+
+```
+┌─────────────────────────────────────────────────┐
+│ Revenue over time            ● This year ┅ Last │  header + legend
+│ 60k ─────────────────────────────────────────── │
+│ 40k ──────────────╱╲──────────╱───────────────  │  plot (240)
+│ 20k ────╱───╲───╱───╲───╱──────────────────────  │
+│   0 ─────────────────────────────────────────── │
+│      Jan  Feb  Mar  Apr  May  Jun  Jul  Aug     │  x labels
+└─────────────────────────────────────────────────┘
+```
+
+| Part | Layout | Style |
+|---|---|---|
+| Card | Card base | — |
+| Header | Card header; legend on the right **only when there are 2 series** | Legend item: 8px dot or short dash + name (`small`, `textMuted`), gap **12** |
+| Plot area | Fill width, fixed **240** tall | — |
+| Gridlines | **4** horizontal lines, evenly spaced, from 0 to a rounded max | 1px `border` |
+| Y labels | Left column, fixed **40** wide, right-aligned, centred on each gridline | `small`, `textMuted` |
+| X labels | Below the plot, gap **8**, evenly spaced | `small`, `textMuted` |
+| Primary series | Polyline through the points | 2px `accent`, round joins |
+| Comparison series | Polyline | 2px `textMuted`, dashed 4/4 |
+
+No area fill, point markers or gradients.
+
+**Data:** `title`, `xLabels[]`, `series[{ name, values[] }]` (1–2 series; each `values` has the same length as `xLabels`), optional `yPrefix` / `ySuffix` (e.g. `"$"`, `"k"`)
+
+**States:**
+- **1 series:** no legend.
+- **2 series:** legend shown; the first series is primary.
+- **Many x labels (> 12):** show every second label.
+- **Empty:** empty state (4.2).
+
+### 5.5 Bar chart card
+
+| Part | Layout | Style |
+|---|---|---|
+| Card | Card base | — |
+| Plot area | Fill width, fixed **240** tall; same gridlines and y labels as the line chart | — |
+| Bars | Vertical bars from the baseline; equal widths; gap between bars = 40% of bar width; max **40** wide, centred as a group if narrower | `accent`, top corners radius `sm` |
+| X labels | Centred under each bar, gap **8** | `small`, `textMuted`, truncated with "…" if too long |
+
+**Data:** `title`, `bars[{ label, value }]` (3–12 bars), optional `yPrefix` / `ySuffix`
+
+**States:**
+- **Few bars (3–5):** bars hit the 40 max width and the group is centred.
+- **Many bars (6–12):** bars narrow to fit.
+- **More than 12:** the first 12 are shown.
+- **Empty:** empty state.
+
+### 5.6 Donut chart card
+
+```
+┌──────────────────────────────────────┐
+│ Sales by channel                     │
+│    ╭───╮      ● Online    $24k  50%  │
+│   │ $48k│     ● Retail    $14k  29%  │
+│    ╰───╯      ● Wholesale  $7k  15%  │
+│               ● Other      $3k   6%  │
+└──────────────────────────────────────┘
+```
+
+| Part | Layout | Style |
+|---|---|---|
+| Card | Card base | — |
+| Body | Horizontal, gap **32**, centred vertically. If the card is too narrow (< 400), switches to vertical | — |
+| Ring | Fixed **160×160**, **24** thick; segments clockwise from 12 o'clock | Accent ramp: 100%, 70%, 45%, 25%; "Other" uses `textMuted` |
+| Centre | Centred in the ring | Total (`sectionTitle`, `text`); optional label below (`small`, `textMuted`) |
+| Legend | Vertical, fill width, gap **12** | — |
+| Legend row | Horizontal, gap **8**: dot, label (fill), value, percentage | 8px dot (segment colour); label `label` `text`; value `body` `text`; % `small` `textMuted`, right-aligned |
+
+The centre total uses `sectionTitle` rather than `bigNumber` because 32px text
+crowds a 112px hole.
+
+**Data:** `title`, `segments[{ label, value: number, displayValue? }]`, `centerLabel?` (e.g. `"Total"`). The renderer computes percentages and the total.
+
+**States:**
+- **2–4 segments:** shown as given.
+- **5 or more:** the largest 4 are shown, and the rest are summed into "Other".
+- **Empty, or all values 0:** empty state.
+
+### 5.7 Data table
+
+```
+┌─────────────────────────────────────────────────────────┐
+│ Top products                                   View all │
+│ PRODUCT              ORDERS     REVENUE     STATUS      │  header row
+│─────────────────────────────────────────────────────────│
+│ Linen shirt             412     $12,360     [In stock]  │  row (48)
+│─────────────────────────────────────────────────────────│
+│ Canvas tote             388      $9,700     [Low]       │
+└─────────────────────────────────────────────────────────┘
+```
+
+| Part | Layout | Style |
+|---|---|---|
+| Card | Card base | — |
+| Table | Vertical, fill width, gap 0 | — |
+| Header row | Horizontal, fill width, fixed **36** tall, centred vertically; bottom border 1px `border` | `label`, `textMuted` |
+| Body row | Horizontal, fill width, fixed **48** tall, centred vertically; bottom border 1px `border` (none on the last row) | — |
+| Cell | Padding x **12**; first column gets weight 2, others weight 1, so column widths line up across rows | — |
+| Text cell | Left-aligned, single line, truncated with "…" | `body`, `text` (first column) or `textMuted` (others) |
+| Number cell | Right-aligned (header too) | `body`, `text` |
+| Status cell | Badge: fixed **20** tall, padding x **8**, radius `sm` | `small` Medium; tone `positive`/`negative`/`neutral` → that colour + 12% background (`neutral` = `textMuted` on `border`) |
+
+**Data:** `title`, `columns[{ key, label, type: "text" | "number" | "status" }]` (2–5 columns), `rows[]` (each row maps column keys to strings; status cells are `{ text, tone }`)
+
+**States:**
+- **1–8 rows:** all shown.
+- **More than 8:** the first 8 are shown, plus "View all" in the header.
+- **Empty:** the header row is kept and the empty state shows below it.
+
+### 5.8 Activity list
+
+```
+┌────────────────────────────────────┐
+│ Recent activity           View all │
+│ (JD) Jane Doe placed order #1042   │
+│      2 min ago                     │
+│ (MK) Mike Kim refunded order #1038 │
+│      1 h ago                       │
+└────────────────────────────────────┘
+```
+
+| Part | Layout | Style |
+|---|---|---|
+| Card | Card base | — |
+| List | Vertical, fill width, gap **16** | — |
+| Item | Horizontal, fill width, gap **12**, top-aligned | — |
+| Avatar | 32×32, radius `full`, initials centred | `accent` 12% fill, initials `small` Medium `accent` |
+| Text block | Vertical, fill width, gap **4** | Line 1: actor (`body` Medium 500, `text`) + action (`body`, `textMuted`), max **2 lines**, truncated with "…"; Line 2: time (`small`, `textMuted`) |
+
+**Data:** `title`, `items[{ actor, action, time }]` (e.g. `{ actor: "Jane Doe", action: "placed order #1042", time: "2 min ago" }`). Initials come from `actor`.
+
+**States:**
+- **1–6 items:** all shown.
+- **More than 6:** the first 6 are shown, plus "View all".
+- **Long text:** cut at 2 lines.
+- **Empty:** empty state.
+
+---
+
+## 6. Not in v1
+
+- Sparklines or mini-charts in KPI cards, buttons, filters or tabs on cards,
+  tooltips, chart point markers, area fills.
+- "Good vs bad" direction per metric (e.g. churn going up is red).
+- Website page sections. Those are v2 and will reuse these tokens. Website
+  layout values will go in a `layout.website` group next to `layout.dashboard`.
+
+**Why:** these extras are what make AI dashboards look busy. They're good
+optional variants later, once the core looks right.

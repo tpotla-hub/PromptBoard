@@ -10,6 +10,12 @@ working end to end. It is not a commercial product.
 **Full project overview: `docs/PROJECT.pdf`.** Check it when you need more detail on scope,
 the reasons behind a decision, or the roadmap.
 
+**How things look: `docs/DESIGN_SPEC.md` is the source of truth** for tokens, page layout and
+every component (parts, auto-layout, sizing, data fields, states). Read it before building or
+changing anything visual. `shared/src/tokens.ts` holds the same values as typed constants:
+change both together; if they disagree, the spec wins. Renderer code must use tokens, never
+hard-coded colours or sizes.
+
 ## Core principle
 
 **The AI decides *what* goes on the dashboard; our renderer decides *how* it looks.**
@@ -72,10 +78,11 @@ renderer).
 plugin/   Figma plugin: canvas renderer (src/code.ts) + prompt UI (src/ui.html)
           manifest.json → dist/code.js, dist/ui.html; bundled by build.mjs (esbuild)
 server/   Backend that calls the LLM; holds the API key (empty until Phase 4)
-shared/   @promptboard/shared: the Zod dashboard schema (src/schema.ts), used by
-          plugin AND server. Exports TS source directly (no build step).
-design/   Notes and exports of the hand-made dashboards
-docs/     PROJECT.pdf, case study, screenshots, diagrams
+shared/   @promptboard/shared: the Zod dashboard schema (src/schema.ts) and design
+          tokens (src/tokens.ts), used by plugin AND server. Exports TS source
+          directly (no build step).
+design/   Design notes and exports (screenshots of rendered output, etc.)
+docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 ```
 
 - `tsconfig.base.json` at the root holds shared compiler settings; each package extends it.
@@ -98,14 +105,16 @@ docs/     PROJECT.pdf, case study, screenshots, diagrams
 
 ## Roadmap
 
-1. Design 2–3 dashboards by hand in Figma, producing a small component library.
-2. Define the schema: each hand-made dashboard can be expressed in it.
+1. Define the design system in code (changed from the PDF's "design by hand in Figma"):
+   `docs/DESIGN_SPEC.md` + `shared/src/tokens.ts`. **Done.**
+2. Define the schema: every component and layout in the design spec can be expressed in it.
 3. Build the renderer with no AI: a hardcoded description renders cleanly. Hardest phase.
 4. Add the AI: backend calls the LLM, validates the result with Zod, retries on failure.
 5. Polish: prompt UI, theme/color picker, loading/error states, realistic data.
 6. Package for the portfolio: README, demo GIF, case study, maybe Figma Community.
 
 **Current status:** monorepo skeleton set up; the plugin shows a "PromptBoard" window.
+Phase 1 (design spec + tokens) done. Next: Phase 2, the schema.
 
 ## Commands (run from the repo root)
 
