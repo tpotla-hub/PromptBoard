@@ -1,0 +1,123 @@
+// Small helpers for auto-layout frames and text, so components stay short.
+// They take values (from tokens) and paints (from RenderContext.paint); they
+// never contain design values themselves.
+
+import { borderWidth, typography, type FontWeight, type TypographyToken } from "@promptboard/shared";
+import { fontName } from "./fonts";
+
+export type Sizing = "FIXED" | "HUG" | "FILL";
+
+type Padding = number | { x?: number; y?: number; top?: number; right?: number; bottom?: number; left?: number };
+
+/** Stroke widths per side, for borders on one edge only (e.g. the sidebar's right border). */
+type StrokeSides = { top?: number; right?: number; bottom?: number; left?: number };
+
+export interface FrameOptions {
+  name: string;
+  /** Auto-layout direction. Every frame we draw uses auto-layout. */
+  direction: "HORIZONTAL" | "VERTICAL";
+  padding?: Padding;
+  gap?: number;
+  fills?: Paint[];
+  strokes?: Paint[];
+  /** One width for all sides, or per side. Defaults to the `borderWidth` token. */
+  strokeWeight?: number | StrokeSides;
+  radius?: number;
+  /** Fixed width. Without it the frame hugs its content horizontally. */
+  width?: number;
+  /** Fixed height. Without it the frame hugs its content vertically. */
+  height?: number;
+  minHeight?: number;
+  /** Alignment along the layout direction. */
+  align?: "MIN" | "CENTER" | "MAX" | "SPACE_BETWEEN";
+  /** Alignment across the layout direction. */
+  crossAlign?: "MIN" | "CENTER" | "MAX";
+}
+
+export function frame(o: FrameOptions): FrameNode {
+  const f = figma.createFrame();
+  f.name = o.name;
+  f.layoutMode = o.direction;
+  f.fills = o.fills ?? [];
+  f.clipsContent = false;
+
+  const p = typeof o.padding === "number" ? { x: o.padding, y: o.padding } : (o.padding ?? {});
+  f.paddingTop = p.top ?? p.y ?? 0;
+  f.paddingBottom = p.bottom ?? p.y ?? 0;
+  f.paddingLeft = p.left ?? p.x ?? 0;
+  f.paddingRight = p.right ?? p.x ?? 0;
+  f.itemSpacing = o.gap ?? 0;
+  f.primaryAxisAlignItems = o.align ?? "MIN";
+  f.counterAxisAlignItems = o.crossAlign ?? "MIN";
+
+  if (o.radius !== undefined) f.cornerRadius = o.radius;
+  if (o.strokes) {
+    f.strokes = o.strokes;
+    f.strokeAlign = "INSIDE";
+    const w = o.strokeWeight ?? borderWidth;
+    if (typeof w === "number") {
+      f.strokeWeight = w;
+    } else {
+      f.strokeTopWeight = w.top ?? 0;
+      f.strokeRightWeight = w.right ?? 0;
+      f.strokeBottomWeight = w.bottom ?? 0;
+      f.strokeLeftWeight = w.left ?? 0;
+    }
+  }
+
+  // Size: fixed where given, hug otherwise. FILL is set by `append`, since it
+  // depends on the parent.
+  f.resize(o.width ?? f.width, o.height ?? f.height);
+  f.layoutSizingHorizontal = o.width !== undefined ? "FIXED" : "HUG";
+  f.layoutSizingVertical = o.height !== undefined ? "FIXED" : "HUG";
+  if (o.minHeight !== undefined) f.minHeight = o.minHeight;
+  return f;
+}
+
+/**
+ * Appends a child to an auto-layout frame and sets how it sizes inside it.
+ * FILL can only be set once the child is inside an auto-layout parent.
+ */
+export function append<T extends SceneNode & AutoLayoutChildrenMixin & LayoutMixin>(
+  parent: FrameNode,
+  child: T,
+  sizing: { h?: Sizing; v?: Sizing } = {},
+): T {
+  parent.appendChild(child);
+  if (sizing.h) child.layoutSizingHorizontal = sizing.h;
+  if (sizing.v) child.layoutSizingVertical = sizing.v;
+  // Text that fills its width must wrap (grow in height) instead of growing sideways.
+  if (child.type === "TEXT" && sizing.h === "FILL") child.textAutoResize = "HEIGHT";
+  return child;
+}
+
+export interface TextOptions {
+  name: string;
+  content: string;
+  style: TypographyToken;
+  fills: Paint[];
+  /** Override the style's weight (e.g. a Medium badge in `small`). */
+  weight?: FontWeight;
+  align?: "LEFT" | "CENTER" | "RIGHT";
+  /** Truncate with "…" after this many lines (needs a fixed or fill width). */
+  maxLines?: number;
+}
+
+/** A text layer using a typography token. Fonts must be loaded first. */
+export function text(o: TextOptions): TextNode {
+  const style = typography[o.style];
+  const t = figma.createText();
+  t.name = o.name;
+  t.fontName = fontName(o.weight ?? style.fontWeight);
+  t.characters = o.content;
+  t.fontSize = style.fontSize;
+  t.lineHeight = { unit: "PIXELS", value: style.lineHeight };
+  t.letterSpacing = { unit: "PERCENT", value: style.letterSpacing };
+  t.fills = o.fills;
+  t.textAlignHorizontal = o.align ?? "LEFT";
+  if (o.maxLines !== undefined) {
+    t.textTruncation = "ENDING";
+    t.maxLines = o.maxLines;
+  }
+  return t;
+}

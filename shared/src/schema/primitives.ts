@@ -5,7 +5,7 @@
 // sent to the LLM as its structured-output format. Cross-field rules use
 // refine/superRefine, which only run during validation.
 
-import { z } from "zod";
+import * as z from "zod";
 import { layout, textLimits, type TextLimit } from "../tokens";
 
 /** Non-empty text capped at the character limit for its slot. */

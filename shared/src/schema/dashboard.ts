@@ -1,5 +1,6 @@
-import { z } from "zod";
-import { components, DEFAULT_ACCENT, layout, type CardSpan } from "../tokens";
+import * as z from "zod";
+import { SPAN_TWELFTHS } from "../spans";
+import { components, DEFAULT_ACCENT, layout } from "../tokens";
 import { ComponentSchema } from "./components";
 import { hexColor, list, text } from "./primitives";
 
@@ -25,16 +26,6 @@ export const SidebarSchema = z.object({
 });
 
 /* Rows --------------------------------------------------------------- */
-
-/** Spans in twelfths, so they add up exactly (no floating-point error). */
-const SPAN_TWELFTHS: Record<CardSpan, number> = {
-  "1/4": 3,
-  "1/3": 4,
-  "1/2": 6,
-  "2/3": 8,
-  "3/4": 9,
-  "1/1": 12,
-};
 
 export const RowSchema = z
   .object({

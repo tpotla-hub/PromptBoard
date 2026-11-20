@@ -5,7 +5,7 @@
 //   2. Create a schema file here with `type: z.literal("yourType")`.
 //   3. Add it to `componentSchemas` below and re-export it.
 
-import { z } from "zod";
+import * as z from "zod";
 import { ActivityListSchema } from "./activityList";
 import { BarChartSchema } from "./barChart";
 import { DataTableSchema } from "./dataTable";

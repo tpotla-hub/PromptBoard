@@ -1,0 +1,28 @@
+{
+  "kind": "dashboard",
+  "schemaVersion": 1,
+  "title": "Broken on purpose",
+  "subtitle": "Five cards in one row and an invalid accent colour",
+  "theme": "light",
+  "accent": "orange",
+  "sidebar": {
+    "appName": "Test",
+    "navItems": [
+      { "label": "One", "active": true },
+      { "label": "Two" },
+      { "label": "Three" },
+      { "label": "Four" }
+    ]
+  },
+  "rows": [
+    {
+      "components": [
+        { "type": "kpi", "label": "A", "value": "1" },
+        { "type": "kpi", "label": "B", "value": "2" },
+        { "type": "kpi", "label": "C", "value": "3" },
+        { "type": "kpi", "label": "D", "value": "4" },
+        { "type": "kpi", "label": "E", "value": "5" }
+      ]
+    }
+  ]
+}

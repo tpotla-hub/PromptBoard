@@ -8,7 +8,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { z } from "zod";
+import * as z from "zod";
 import { DashboardSchema, type DashboardInput } from "../src";
 
 const examplesDir = join(dirname(fileURLToPath(import.meta.url)), "..", "examples");
@@ -120,6 +120,14 @@ const brokenCases: { name: string; make: () => unknown }[] = [
     },
   },
 ];
+
+// Files in examples/invalid/ are broken on purpose (used to test error
+// handling in the plugin), so they must fail.
+const invalidDir = join(examplesDir, "invalid");
+for (const file of readdirSync(invalidDir).filter((f) => f.endsWith(".json")).sort()) {
+  const data = JSON.parse(readFileSync(join(invalidDir, file), "utf8"));
+  brokenCases.push({ name: `examples/invalid/${file}`, make: () => data });
+}
 
 console.log("\nBroken cases (should fail, with readable errors)\n");
 

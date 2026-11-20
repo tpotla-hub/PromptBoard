@@ -159,6 +159,8 @@ export const layout = {
     maxRows: 6,
     minComponentsPerRow: 1,
     maxComponentsPerRow: 4,
+    /** Space between dashboards placed side by side on the canvas. */
+    canvasGap: 120,
   },
   // v2: a `website` group will sit next to `dashboard`.
 } as const;
@@ -169,11 +171,14 @@ export type CardSpan = (typeof layout.dashboard.cardSpans)[number];
 /* Component constants shared across components                        */
 /* ------------------------------------------------------------------ */
 
+/** Width of every border, divider and outline. */
+export const borderWidth = 1;
+
 export const card = {
   padding: space[6],
   gap: space[4],
   radius: radius.lg,
-  borderWidth: 1,
+  borderWidth,
   /** Minimum body height so empty cards don't collapse. */
   emptyMinHeight: 160,
 } as const;

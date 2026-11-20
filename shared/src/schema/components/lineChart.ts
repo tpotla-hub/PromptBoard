@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { components } from "../../tokens";
 import { cardBase, chartValue, list, text, valueAffixes } from "../primitives";
 

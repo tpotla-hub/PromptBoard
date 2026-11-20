@@ -143,6 +143,7 @@ opacity, so any accent works in both themes without extra values:
 | Top bar | Fills width, **64** tall (fixed) |
 | Content area | Vertical auto-layout, padding **32**, **24** between rows |
 | Row | Horizontal auto-layout, fills width, **24** between cards |
+| Canvas placement | First dashboard on a page is centred in view; each later one goes **120** to the right of everything already on the page, top-aligned with the previous dashboard |
 
 **Frame structure** (auto-layout tree):
 

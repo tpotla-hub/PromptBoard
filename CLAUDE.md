@@ -75,15 +75,23 @@ renderer).
 ## Repo structure (npm workspaces monorepo)
 
 ```
-plugin/   Figma plugin: canvas renderer (src/code.ts) + prompt UI (src/ui.html)
-          manifest.json → dist/code.js, dist/ui.html; bundled by build.mjs (esbuild)
+plugin/   Figma plugin. manifest.json → dist/code.js, dist/ui.html; bundled by build.mjs
+  src/code.ts           sandbox entry: validates JSON with the schema, then renders
+  src/ui.html           plain HTML/CSS + small inline script (example picker for now)
+  src/messages.ts       UI ↔ sandbox message types
+  src/render/           renderer: index.ts (page shell + rows), layout.ts (frame/text
+                        helpers), theme.ts, fonts.ts, card.ts, parts.ts, trend.ts
+  src/render/components/  one file per component + index.ts registry (type → renderer;
+                        unbuilt types get placeholderCard.ts)
 server/   Backend that calls the LLM; holds the API key (empty until Phase 4)
 shared/   @promptboard/shared, used by plugin AND server. Exports TS source directly
           (no build step).
   src/tokens.ts         design tokens + all limits (list lengths, text lengths)
+  src/spans.ts          span → card width maths (used by schema and renderer)
   src/schema/           Zod schema: primitives.ts, components/ (one file per type,
                         combined in components/index.ts), dashboard.ts
-  examples/             valid example dashboards (renderer test fixtures)
+  examples/             example dashboards (renderer test fixtures), exported as
+                        "@promptboard/shared/examples"; invalid/ holds ones meant to fail
   scripts/              test-schema.ts (Node-only; has its own tsconfig)
 design/   Design notes and exports (screenshots of rendered output, etc.)
 docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
@@ -96,6 +104,24 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
   and inline it into `ui.html` in `build.mjs`.
 - `shared/src` and `plugin/src` must not use Node.js APIs; they run in Figma's sandbox.
   Their tsconfigs deliberately exclude Node types.
+
+## Renderer rules
+
+- **Validate before drawing.** code.ts runs `DashboardSchema.safeParse`; on failure it
+  shows errors (figma.notify + UI) and draws nothing. The renderer only takes `Dashboard`.
+- **No hard-coded design values.** Every colour, size, gap, radius and font comes from
+  `tokens.ts`; colours via `ctx.paint("tokenName", opacity?)`.
+- **Everything is auto-layout** with readable layer names ("KPI card / Revenue",
+  "Nav item / Overview (active)"). Use `frame()` / `text()` / `append()` from layout.ts;
+  FILL sizing is set in `append()` because it needs the parent.
+- Cards get fixed widths from `cardWidths()`; in each row the tallest card hugs and the
+  others fill its height.
+- New dashboards never overlap: the first on a page is centred in view; later ones go
+  `canvasGap` (120) to the right of everything on the page (`placeOnCanvas` in render/index.ts).
+- Long text in fixed-width slots uses `maxLines` (truncates with "…").
+- Import Zod as `import * as z from "zod"` (not `{ z }`), so esbuild can drop Zod's
+  unused locales: this keeps the plugin bundle ~250 KB instead of ~850 KB.
+- The plugin sets `z.config({ jitless: true })` because Figma's sandbox may block eval.
 
 ## Schema rules
 
@@ -136,8 +162,9 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 6. Package for the portfolio: README, demo GIF, case study, maybe Figma Community.
 
 **Current status:** monorepo skeleton set up; the plugin shows a "PromptBoard" window.
-Phases 1 (design spec + tokens) and 2 (schema + examples) done. Next: Phase 3, the
-renderer, tested against `shared/examples/*.json`.
+Phases 1 (design spec + tokens) and 2 (schema + examples) done. Phase 3 in progress:
+step 1 done (example picker, validation, page shell, sidebar, top bar, KPI card;
+other components are placeholders). Next: the remaining components, one per step.
 
 ## Commands (run from the repo root)
 
