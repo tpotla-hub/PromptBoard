@@ -14,7 +14,7 @@
 import { borderWidth, card, components, typography } from "@promptboard/shared";
 import { append, frame, plainFrame, text } from "../layout";
 import type { RenderContext } from "../theme";
-import { formatAxisValue, valueToY, type AxisScale } from "./scale";
+import { formatValue, valueToY, type AxisScale } from "./scale";
 
 const c = components.chart;
 const labelHeight = typography.small.lineHeight;
@@ -45,7 +45,7 @@ export function plotWithGridlines(ctx: RenderContext, width: number, scale: Axis
 function yAxis(ctx: RenderContext, scale: AxisScale, prefix?: string, suffix?: string): FrameNode {
   const axis = plainFrame("Y axis", c.yAxisLabelWidth, c.plotHeight);
   for (const tick of scale.ticks) {
-    const content = formatAxisValue(tick, prefix, suffix);
+    const content = formatValue(tick, prefix, suffix);
     const label = text({ name: `Y label / ${content}`, content, style: "small", fills: ctx.paint("textMuted"), align: "RIGHT" });
     axis.appendChild(label);
     // Hugs its text; pinned to the right edge so longer labels grow leftwards.

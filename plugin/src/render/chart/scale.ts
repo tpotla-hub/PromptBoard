@@ -1,4 +1,4 @@
-// Chart maths: axis rounding, value → position, label formatting.
+// Chart maths: axis rounding, value → position, number formatting.
 // Pure functions (no figma.*), so they can be tested in Node.
 
 /** Tidy step multipliers: the axis steps by one of these × a power of ten. */
@@ -59,12 +59,13 @@ export function barLayout(count: number, width: number, gapRatio: number, maxBar
 }
 
 /**
- * Axis label text: "$30k", "45 min", "2,400"; zero is just "$0" / "0".
+ * Number → display text for axis labels and donut legend values:
+ * "$30k", "45 min", "2,400"; zero is just "$0" / "0".
  * Large numbers are shortened (12k, 1.2M) only when the AI gave no suffix of
  * its own, so "$84" + "k" never becomes "$84kk".
  * Written by hand because Figma's sandbox may not provide Intl.
  */
-export function formatAxisValue(value: number, prefix = "", suffix = ""): string {
+export function formatValue(value: number, prefix = "", suffix = ""): string {
   if (value === 0) return `${prefix}0`; // "$0", not "$0k"
   let body: string;
   if (!suffix && value >= 1e6) body = `${trim(value / 1e6, 1)}M`;

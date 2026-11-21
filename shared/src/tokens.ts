@@ -260,6 +260,8 @@ export const components = {
     legendGap: space[3],
     legendRowGap: space[2],
     legendDotSize: 8,
+    /** Fixed width of the percentage column, fits "100%", so legend columns line up. */
+    legendPercentWidth: 32,
     bodyGap: space[8],
     /** Below this card width, the legend moves under the ring. */
     stackBelowWidth: 400,

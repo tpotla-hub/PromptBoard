@@ -82,8 +82,9 @@ plugin/   Figma plugin. manifest.json → dist/code.js, dist/ui.html; bundled by
   src/render/           renderer: index.ts (page shell + rows), layout.ts (frame/text
                         helpers), theme.ts, fonts.ts, card.ts, parts.ts, trend.ts
   src/render/chart/     shared chart helper: scale.ts (pure maths: axis rounding,
-                        bar layout, label formatting), axes.ts (plot, gridlines,
-                        axis labels, legend markers)
+                        bar layout, number formatting), segments.ts (pure donut maths:
+                        "Other" grouping, percentages, arc angles), axes.ts (plot,
+                        gridlines, axis labels, legend markers)
   src/render/components/  one file per component + index.ts registry (type → renderer;
                         unbuilt types get placeholderCard.ts)
 server/   Backend that calls the LLM; holds the API key (empty until Phase 4)
@@ -94,7 +95,8 @@ shared/   @promptboard/shared, used by plugin AND server. Exports TS source dire
   src/schema/           Zod schema: primitives.ts, components/ (one file per type,
                         combined in components/index.ts), dashboard.ts
   examples/             example dashboards (renderer test fixtures), exported as
-                        "@promptboard/shared/examples"; invalid/ holds ones meant to fail
+                        "@promptboard/shared/examples"; donut-cases.json covers every
+                        donut layout/state; invalid/ holds ones meant to fail
   scripts/              test-schema.ts (Node-only; has its own tsconfig)
 design/   Design notes and exports (screenshots of rendered output, etc.)
 docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
@@ -123,7 +125,8 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
   `canvasGap` (120) to the right of everything on the page (`placeOnCanvas` in render/index.ts).
 - Charts: plot, Y axis and X labels are plain frames (`plainFrame()`) because shapes are
   placed by data value; everything around them is auto-layout. Shapes get constraints so
-  they stretch with the card. Put chart maths in `chart/scale.ts` (no `figma.*`).
+  they stretch with the card. Put chart maths in `chart/scale.ts` / `chart/segments.ts` (no `figma.*`).
+- Donut segments are real arcs (ellipse + `arcData`), one per segment.
 - Empty lists render `emptyState()` from card.ts.
 - Long text in fixed-width slots uses `maxLines` (truncates with "…").
 - Import Zod as `import * as z from "zod"` (not `{ z }`), so esbuild can drop Zod's
@@ -171,8 +174,8 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 **Current status:** monorepo skeleton set up; the plugin shows a "PromptBoard" window.
 Phases 1 (design spec + tokens) and 2 (schema + examples) done. Phase 3 in progress:
 step 1 (example picker, validation, page shell, sidebar, top bar, KPI card) and
-step 2 (line + bar charts, shared chart helper) done. Donut, data table and activity list
-are still placeholders. Next: the remaining components, one per step.
+step 2 (line + bar charts, shared chart helper) and step 3 (donut chart) done.
+Data table and activity list are still placeholders. Next: the remaining components, one per step.
 
 ## Commands (run from the repo root)
 

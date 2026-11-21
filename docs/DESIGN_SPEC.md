@@ -445,17 +445,18 @@ No area fill, point markers or gradients.
 |---|---|---|
 | Card | Card base | — |
 | Body | Horizontal, gap **32**, centred vertically. If the card is too narrow (< 400), switches to vertical | — |
-| Ring | Fixed **160×160**, **24** thick; segments clockwise from 12 o'clock | Accent ramp: 100%, 70%, 45%, 25%; "Other" uses `textMuted` |
+| Ring | Fixed **160×160**, **24** thick; segments clockwise from 12 o'clock. Each segment is a Figma arc (ellipse with `arcData`, inner radius 0.7) so it can be selected and recoloured; a 0 value draws no arc but stays in the legend | Accent ramp: 100%, 70%, 45%, 25%; "Other" uses `textMuted` |
 | Centre | Centred in the ring | Total (`sectionTitle`, `text`); optional label below (`small`, `textMuted`) |
 | Legend | Vertical, fill width, gap **12** | — |
-| Legend row | Horizontal, gap **8**: dot, label (fill), value, percentage | 8px dot (segment colour); label `label` `text`; value `body` `text`; % `small` `textMuted`, right-aligned |
+| Legend row | Horizontal, gap **8**: dot, label (fill, truncated with "…"), value, percentage (fixed **32** wide, so the columns line up) | 8px dot (segment colour); label `label` `text`; value `body` `text`; % `small` `textMuted`, right-aligned |
 
 The centre total uses `sectionTitle` rather than `bigNumber` because 32px text
 crowds a 112px hole.
 
 **Data:** `title`, `segments[{ label, value: number, displayValue? }]` (empty or 2–6), `centerValue?` (formatted total, e.g. `"$48k"`), `centerLabel?` (e.g. `"Total"`).
 
-- The renderer computes the percentages.
+- The renderer computes the percentages as whole numbers that always add up to
+  exactly 100% (largest remainder method; plain rounding can give 99% or 101%).
 - The legend shows `displayValue`, or the raw number if it's missing.
 - The centre shows `centerValue`. Without it, the centre shows only `centerLabel`,
   or nothing. The renderer doesn't format a total itself, because only the AI
