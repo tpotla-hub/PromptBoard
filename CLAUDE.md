@@ -80,7 +80,8 @@ plugin/   Figma plugin. manifest.json → dist/code.js, dist/ui.html; bundled by
   src/ui.html           plain HTML/CSS + small inline script (example picker for now)
   src/messages.ts       UI ↔ sandbox message types
   src/render/           renderer: index.ts (page shell + rows), layout.ts (frame/text
-                        helpers), theme.ts, fonts.ts, card.ts, parts.ts, trend.ts
+                        helpers), theme.ts, fonts.ts, card.ts (card base, empty state,
+                        View all), badge.ts (tone badge), parts.ts, trend.ts
   src/render/chart/     shared chart helper: scale.ts (pure maths: axis rounding,
                         bar layout, number formatting), segments.ts (pure donut maths:
                         "Other" grouping, percentages, arc angles), axes.ts (plot,
@@ -95,8 +96,8 @@ shared/   @promptboard/shared, used by plugin AND server. Exports TS source dire
   src/schema/           Zod schema: primitives.ts, components/ (one file per type,
                         combined in components/index.ts), dashboard.ts
   examples/             example dashboards (renderer test fixtures), exported as
-                        "@promptboard/shared/examples"; donut-cases.json covers every
-                        donut layout/state; invalid/ holds ones meant to fail
+                        "@promptboard/shared/examples"; test-cases.json covers edge
+                        cases per component; invalid/ holds ones meant to fail
   scripts/              test-schema.ts (Node-only; has its own tsconfig)
 design/   Design notes and exports (screenshots of rendered output, etc.)
 docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
@@ -127,7 +128,10 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
   placed by data value; everything around them is auto-layout. Shapes get constraints so
   they stretch with the card. Put chart maths in `chart/scale.ts` / `chart/segments.ts` (no `figma.*`).
 - Donut segments are real arcs (ellipse + `arcData`), one per segment.
-- Empty lists render `emptyState()` from card.ts.
+- Empty lists render `emptyState()` from card.ts; `viewAll` uses `viewAllLink()`.
+- Tone badges (KPI trend, table status) use `badge()` from badge.ts.
+- Tables are row by row; non-first columns are fixed-width units and the first column
+  FILLs (Figma has no flex weights).
 - Long text in fixed-width slots uses `maxLines` (truncates with "…").
 - Import Zod as `import * as z from "zod"` (not `{ z }`), so esbuild can drop Zod's
   unused locales: this keeps the plugin bundle ~250 KB instead of ~850 KB.
@@ -174,8 +178,8 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 **Current status:** monorepo skeleton set up; the plugin shows a "PromptBoard" window.
 Phases 1 (design spec + tokens) and 2 (schema + examples) done. Phase 3 in progress:
 step 1 (example picker, validation, page shell, sidebar, top bar, KPI card) and
-step 2 (line + bar charts, shared chart helper) and step 3 (donut chart) done.
-Data table and activity list are still placeholders. Next: the remaining components, one per step.
+step 2 (line + bar charts, shared chart helper) and step 3 (donut chart) done; step 4
+(data table) built, awaiting Figma test. Activity list is still a placeholder. Next: the remaining components, one per step.
 
 ## Commands (run from the repo root)
 

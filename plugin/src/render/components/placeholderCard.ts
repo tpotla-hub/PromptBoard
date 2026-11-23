@@ -42,10 +42,6 @@ export function renderPlaceholderCard(ctx: RenderContext, component: Component, 
 /** Rough body height of the finished component, from tokens. */
 function estimatedBodyHeight(c: Component): number {
   switch (c.type) {
-    case "dataTable": {
-      const t = components.dataTable;
-      return t.headerRowHeight + (c.rows.length ? c.rows.length * t.rowHeight : card.emptyMinHeight);
-    }
     case "activityList": {
       if (!c.items.length) return card.emptyMinHeight;
       const a = components.activityList;

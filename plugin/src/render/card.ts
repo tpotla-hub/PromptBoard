@@ -42,3 +42,8 @@ export function emptyState(ctx: RenderContext): FrameNode {
   append(body, text({ name: "Message", content: "No data yet", style: "body", fills: ctx.paint("textMuted") }));
   return body;
 }
+
+/** "View all" link for the card header (DESIGN_SPEC.md §4.3): there's more data than shown. */
+export function viewAllLink(ctx: RenderContext): TextNode {
+  return text({ name: "View all", content: "View all", style: "label", fills: ctx.paint("accent") });
+}

@@ -486,11 +486,11 @@ crowds a 112px hole.
 | Card | Card base | — |
 | Table | Vertical, fill width, gap 0 | — |
 | Header row | Horizontal, fill width, fixed **36** tall, centred vertically; bottom border 1px `border` | `label`, `textMuted` |
-| Body row | Horizontal, fill width, fixed **48** tall, centred vertically; bottom border 1px `border` (none on the last row) | — |
-| Cell | Padding x **12**; first column gets weight 2, others weight 1, so column widths line up across rows | — |
+| Body row | Horizontal, fill width, fixed **48** tall, centred vertically; bottom border 1px `border` (none on the last row), drawn as the row's own stroke | — |
+| Cell | Padding x **12**; first column gets weight 2, others weight 1, so column widths line up across rows. In Figma: other columns have a fixed width of 1 unit (table width ÷ (columns + 1)) and the first column fills the rest, so a wider card widens the first column | — |
 | Text cell | Left-aligned, single line, truncated with "…" | `body`, `text` (first column) or `textMuted` (others) |
 | Number cell | Right-aligned (header too) | `body`, `text` |
-| Status cell | Badge: fixed **20** tall, padding x **8**, radius `sm` | `small` Medium; tone `positive`/`negative`/`neutral` → that colour + 12% background (`neutral` = `textMuted` on `border`) |
+| Status cell | Badge, left-aligned: fixed **20** tall, padding x **8**, radius `sm`; max width = the cell's inner width (longer text is clipped) | `small` Medium; tone `positive`/`negative`/`neutral` → that colour + 12% background (`neutral` = `textMuted` on `border`); same badge as the KPI trend |
 
 **Data:** `title`, `columns[{ label, type: "text" | "number" | "status" }]` (2–5 columns), `rows[{ cells[] }]` (0–8 rows), `viewAll?`
 

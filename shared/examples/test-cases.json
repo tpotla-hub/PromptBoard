@@ -1,0 +1,382 @@
+{
+  "kind": "dashboard",
+  "schemaVersion": 1,
+  "title": "Test cases",
+  "subtitle": "Edge cases for each component, in one place",
+  "dateRange": "This week",
+  "theme": "dark",
+  "accent": "#7C3AED",
+  "sidebar": {
+    "appName": "PromptBoard tests",
+    "navItems": [
+      {
+        "label": "Dashboard",
+        "icon": "layout-dashboard",
+        "active": true
+      },
+      {
+        "label": "Members",
+        "icon": "users"
+      },
+      {
+        "label": "Workouts",
+        "icon": "dumbbell"
+      },
+      {
+        "label": "Classes",
+        "icon": "calendar"
+      },
+      {
+        "label": "Challenges",
+        "icon": "trophy"
+      },
+      {
+        "label": "Reports",
+        "icon": "file-text"
+      }
+    ],
+    "user": {
+      "name": "Jordan Lee"
+    }
+  },
+  "rows": [
+    {
+      "components": [
+        {
+          "type": "donutChart",
+          "span": "1/2",
+          "title": "Six segments (wide, with Other)",
+          "segments": [
+            {
+              "label": "Online",
+              "value": 24000,
+              "displayValue": "$24k"
+            },
+            {
+              "label": "Retail",
+              "value": 14000,
+              "displayValue": "$14k"
+            },
+            {
+              "label": "Wholesale",
+              "value": 7000,
+              "displayValue": "$7k"
+            },
+            {
+              "label": "Events",
+              "value": 3000,
+              "displayValue": "$3k"
+            },
+            {
+              "label": "Gift cards",
+              "value": 1200,
+              "displayValue": "$1.2k"
+            },
+            {
+              "label": "Catering",
+              "value": 800,
+              "displayValue": "$800"
+            }
+          ],
+          "centerValue": "$50k",
+          "centerLabel": "Total"
+        },
+        {
+          "type": "donutChart",
+          "span": "1/2",
+          "title": "Two segments, label only",
+          "segments": [
+            {
+              "label": "New",
+              "value": 62
+            },
+            {
+              "label": "Returning",
+              "value": 38
+            }
+          ],
+          "centerLabel": "Customers"
+        }
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "donutChart",
+          "span": "1/3",
+          "title": "Empty list",
+          "segments": []
+        },
+        {
+          "type": "donutChart",
+          "span": "1/3",
+          "title": "All values zero",
+          "segments": [
+            {
+              "label": "A",
+              "value": 0
+            },
+            {
+              "label": "B",
+              "value": 0
+            }
+          ],
+          "centerValue": "0"
+        },
+        {
+          "type": "donutChart",
+          "span": "1/3",
+          "title": "Zero segment, no centre",
+          "segments": [
+            {
+              "label": "Mobile",
+              "value": 1
+            },
+            {
+              "label": "Desktop",
+              "value": 1
+            },
+            {
+              "label": "Tablet",
+              "value": 1
+            },
+            {
+              "label": "Other devices",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "dataTable",
+          "span": "1/2",
+          "title": "Empty table with View all",
+          "columns": [
+            {
+              "label": "Customer",
+              "type": "text"
+            },
+            {
+              "label": "Orders",
+              "type": "number"
+            },
+            {
+              "label": "Status",
+              "type": "status"
+            }
+          ],
+          "rows": [],
+          "viewAll": true
+        },
+        {
+          "type": "dataTable",
+          "span": "1/2",
+          "title": "Two columns",
+          "columns": [
+            {
+              "label": "Page",
+              "type": "text"
+            },
+            {
+              "label": "Views",
+              "type": "number"
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "/pricing",
+                "12,480"
+              ]
+            },
+            {
+              "cells": [
+                "/docs/getting-started",
+                "9,215"
+              ]
+            },
+            {
+              "cells": [
+                "/blog",
+                "4,002"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "dataTable",
+          "span": "1/2",
+          "title": "Five columns, narrow (truncation)",
+          "columns": [
+            {
+              "label": "Account name",
+              "type": "text"
+            },
+            {
+              "label": "Billing region",
+              "type": "text"
+            },
+            {
+              "label": "Seats",
+              "type": "number"
+            },
+            {
+              "label": "Monthly revenue",
+              "type": "number"
+            },
+            {
+              "label": "Health",
+              "type": "status"
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "Northwind Traders International",
+                "Europe, Middle East",
+                "1,240",
+                "$128,400",
+                {
+                  "text": "Healthy",
+                  "tone": "positive"
+                }
+              ]
+            },
+            {
+              "cells": [
+                "Globex",
+                "North America",
+                "88",
+                "$4,100",
+                {
+                  "text": "Needs attention",
+                  "tone": "negative"
+                }
+              ]
+            },
+            {
+              "cells": [
+                "Initech",
+                "APAC",
+                "12",
+                "$600",
+                {
+                  "text": "Trial",
+                  "tone": "neutral"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "dataTable",
+          "span": "1/2",
+          "title": "Eight rows (the maximum)",
+          "columns": [
+            {
+              "label": "Day",
+              "type": "text"
+            },
+            {
+              "label": "Sessions",
+              "type": "number"
+            },
+            {
+              "label": "Status",
+              "type": "status"
+            }
+          ],
+          "rows": [
+            {
+              "cells": [
+                "Mon",
+                "1,840",
+                {
+                  "text": "Normal",
+                  "tone": "neutral"
+                }
+              ]
+            },
+            {
+              "cells": [
+                "Tue",
+                "1,925",
+                {
+                  "text": "Normal",
+                  "tone": "neutral"
+                }
+              ]
+            },
+            {
+              "cells": [
+                "Wed",
+                "1,790",
+                {
+                  "text": "Low",
+                  "tone": "negative"
+                }
+              ]
+            },
+            {
+              "cells": [
+                "Thu",
+                "1,880",
+                {
+                  "text": "Normal",
+                  "tone": "neutral"
+                }
+              ]
+            },
+            {
+              "cells": [
+                "Fri",
+                "1,610",
+                {
+                  "text": "Low",
+                  "tone": "negative"
+                }
+              ]
+            },
+            {
+              "cells": [
+                "Sat",
+                "2,240",
+                {
+                  "text": "Peak",
+                  "tone": "positive"
+                }
+              ]
+            },
+            {
+              "cells": [
+                "Sun",
+                "2,105",
+                {
+                  "text": "High",
+                  "tone": "positive"
+                }
+              ]
+            },
+            {
+              "cells": [
+                "Mon",
+                "1,902",
+                {
+                  "text": "Normal",
+                  "tone": "neutral"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,7 @@
 import type { Component, ComponentType } from "@promptboard/shared";
 import type { RenderContext } from "../theme";
 import { renderBarChart } from "./barChart";
+import { renderDataTable } from "./dataTable";
 import { renderDonutChart } from "./donutChart";
 import { renderKpiCard } from "./kpiCard";
 import { renderLineChart } from "./lineChart";
@@ -18,6 +19,7 @@ const renderers: { [K in ComponentType]?: Renderer<Extract<Component, { type: K 
   lineChart: renderLineChart,
   barChart: renderBarChart,
   donutChart: renderDonutChart,
+  dataTable: renderDataTable,
 };
 
 export function renderComponent(ctx: RenderContext, component: Component, width: number): FrameNode {
