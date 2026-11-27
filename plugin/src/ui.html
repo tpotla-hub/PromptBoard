@@ -34,6 +34,40 @@
     border-radius: 6px;
     font: inherit;
   }
+  textarea {
+    display: block;
+    width: 100%;
+    min-height: 96px;
+    padding: 8px;
+    border: 1px solid var(--figma-color-border);
+    border-radius: 6px;
+    background: var(--figma-color-bg);
+    color: var(--figma-color-text);
+    font: inherit;
+    resize: vertical;
+  }
+  textarea:focus,
+  select:focus {
+    outline: 1px solid var(--figma-color-border-brand-strong);
+    outline-offset: -1px;
+  }
+  .hint {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    color: var(--figma-color-text-tertiary);
+    font-size: 11px;
+  }
+  hr {
+    margin: 20px 0 16px;
+    border: 0;
+    border-top: 1px solid var(--figma-color-border);
+  }
+  button.secondary {
+    border: 1px solid var(--figma-color-border);
+    background: var(--figma-color-bg);
+    color: var(--figma-color-text);
+  }
   select {
     padding: 0 8px;
     border: 1px solid var(--figma-color-border);
@@ -84,20 +118,43 @@
 
 <h1>PromptBoard</h1>
 
-<label for="example">Example dashboard</label>
+<label for="prompt">Describe a dashboard</label>
+<textarea
+  id="prompt"
+  maxlength="500"
+  placeholder="Dark analytics dashboard for an e-commerce store with revenue, orders and a top-products table"
+></textarea>
+<div class="hint"><span>⌘/Ctrl + Enter to generate</span><span id="count">0 / 500</span></div>
+<button id="generate" disabled>Generate</button>
+
+<hr />
+
+<label for="example">Or render an example</label>
 <select id="example" disabled>
   <option>Loading…</option>
 </select>
-<button id="render" disabled>Render</button>
+<button id="render" class="secondary" disabled>Render example</button>
 
-<div id="status"></div>
+<div id="status" role="status"></div>
 <ul id="issues"></ul>
 
 <script>
+  // Backend URL, filled in by build.mjs (PROMPTBOARD_API_URL; default the local dev server).
+  const API_URL = "__API_URL__";
+  const MAX_PROMPT = 500;
+  // Generation takes a while once the LLM is in (20–60 s); give up after 90 s.
+  const TIMEOUT_MS = 90000;
+
+  const prompt = document.getElementById("prompt");
+  const count = document.getElementById("count");
+  const generateButton = document.getElementById("generate");
   const select = document.getElementById("example");
-  const button = document.getElementById("render");
+  const renderButton = document.getElementById("render");
   const status = document.getElementById("status");
   const issues = document.getElementById("issues");
+
+  let examplesLoaded = false;
+  let busy = false;
 
   function send(message) {
     parent.postMessage({ pluginMessage: message }, "*");
@@ -108,9 +165,113 @@
     status.className = kind || "";
   }
 
-  button.onclick = () => {
-    button.disabled = true;
-    issues.replaceChildren();
+  // textContent (not innerHTML), so JSON content can never inject markup.
+  function showIssues(list) {
+    issues.replaceChildren(
+      ...(list || []).map((issue) => {
+        const li = document.createElement("li");
+        li.textContent = issue.message;
+        const where = document.createElement("code");
+        where.textContent = issue.path ? `at ${issue.path}` : "at the top level";
+        li.append(where);
+        return li;
+      }),
+    );
+  }
+
+  function updateButtons() {
+    const length = prompt.value.length;
+    count.textContent = `${length} / ${MAX_PROMPT}`;
+    generateButton.disabled = busy || prompt.value.trim().length === 0;
+    renderButton.disabled = busy || !examplesLoaded;
+    select.disabled = busy || !examplesLoaded;
+  }
+
+  function setBusy(value) {
+    busy = value;
+    prompt.readOnly = value;
+    updateButtons();
+  }
+
+  async function generate() {
+    if (busy || prompt.value.trim().length === 0) return;
+    setBusy(true);
+    showIssues([]);
+    setStatus("Generating…");
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    let response;
+    try {
+      response = await fetch(`${API_URL}/api/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: prompt.value }),
+        signal: controller.signal,
+      });
+    } catch (error) {
+      setBusy(false);
+      if (error.name === "AbortError") {
+        setStatus(`No answer after ${TIMEOUT_MS / 1000} s. Try again or shorten the prompt.`, "error");
+      } else {
+        setStatus(`Can't reach the server at ${API_URL}. Is it running (npm run dev:server)?`, "error");
+      }
+      return;
+    } finally {
+      clearTimeout(timer);
+    }
+
+    let body;
+    try {
+      body = await response.json();
+    } catch {
+      setBusy(false);
+      setStatus(`The server sent an unreadable response (HTTP ${response.status}).`, "error");
+      return;
+    }
+
+    if (!response.ok) {
+      setBusy(false);
+      setStatus(errorText(response.status, body), "error");
+      showIssues(body.issues);
+      return;
+    }
+
+    // Validated again and drawn by code.ts; it answers with rendered / invalid / error.
+    setStatus("Rendering…");
+    send({ type: "render-dashboard", data: body.dashboard });
+  }
+
+  /** ApiError → one readable line (contract in shared/src/api.ts). */
+  function errorText(status, body) {
+    switch (body.error) {
+      case "bad_request":
+        return `Check the prompt: ${body.message}`;
+      case "invalid_output":
+        return `The AI's dashboard still had problems after ${body.attempts ?? "several"} attempts. Try rephrasing.`;
+      case "rate_limited":
+        return "Too many requests. Wait a minute and try again.";
+      case "refused":
+        return "The AI declined this prompt. Try a different one.";
+      case "generation_disabled":
+        return "Generation is turned off on this server (demo mode).";
+      default:
+        return `Server error (HTTP ${status}): ${body.message || "unknown error"}`;
+    }
+  }
+
+  prompt.addEventListener("input", updateButtons);
+  prompt.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      generate();
+    }
+  });
+  generateButton.onclick = generate;
+
+  renderButton.onclick = () => {
+    setBusy(true);
+    showIssues([]);
     setStatus("Rendering…");
     send({ type: "render", exampleId: select.value });
   };
@@ -123,32 +284,23 @@
       select.replaceChildren(
         ...message.examples.map((example) => new Option(example.label, example.id)),
       );
-      select.disabled = false;
-      button.disabled = false;
+      examplesLoaded = true;
+      updateButtons();
       return;
     }
 
-    button.disabled = false;
+    setBusy(false);
 
     if (message.type === "rendered") {
       setStatus(`Rendered "${message.title}".`, "success");
     } else if (message.type === "invalid") {
       setStatus(`Not rendered: ${message.issues.length} problem(s) in the JSON.`, "error");
-      // textContent (not innerHTML), so JSON content can never inject markup.
-      issues.replaceChildren(
-        ...message.issues.map((issue) => {
-          const li = document.createElement("li");
-          li.textContent = issue.message;
-          const where = document.createElement("code");
-          where.textContent = issue.path ? `at ${issue.path}` : "at the top level";
-          li.append(where);
-          return li;
-        }),
-      );
+      showIssues(message.issues);
     } else if (message.type === "error") {
       setStatus(`Render failed: ${message.message}`, "error");
     }
   };
 
+  updateButtons();
   send({ type: "ready" });
 </script>

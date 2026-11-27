@@ -5,7 +5,12 @@ import type { ValidationIssue } from "@promptboard/shared";
 export type { ValidationIssue };
 
 /** UI → sandbox */
-export type UiMessage = { type: "ready" } | { type: "render"; exampleId: string };
+export type UiMessage =
+  | { type: "ready" }
+  /** Render one of the bundled example dashboards. */
+  | { type: "render"; exampleId: string }
+  /** Render dashboard JSON from the backend. Untrusted: validated before drawing. */
+  | { type: "render-dashboard"; data: unknown };
 
 /** Sandbox → UI */
 export type PluginMessage =

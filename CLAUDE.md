@@ -78,8 +78,13 @@ renderer).
 
 ```
 plugin/   Figma plugin. manifest.json → dist/code.js, dist/ui.html; bundled by build.mjs
-  src/code.ts           sandbox entry: validates JSON with the schema, then renders
-  src/ui.html           plain HTML/CSS + small inline script (example picker for now)
+  src/code.ts           sandbox entry: validateAndRender() for a bundled example or the
+                        backend's dashboard (untrusted: always re-validated)
+  src/ui.html           plain HTML/CSS + small inline script: prompt box (fetches
+                        /api/generate, loading/error text) + example picker. "__API_URL__"
+                        is replaced by build.mjs (PROMPTBOARD_API_URL, default
+                        http://localhost:8787); the host must be in manifest networkAccess
+                        (localhost is in devAllowedDomains)
   src/messages.ts       UI ↔ sandbox message types
   src/render/           renderer: index.ts (page shell + rows), layout.ts (frame/text
                         helpers), theme.ts, fonts.ts, card.ts (card base, empty state,
@@ -247,8 +252,9 @@ have renderers (placeholderCard.ts deleted).
 
 Phase 4 in progress: step 4.1 (shared `formatIssues()`, `server/src/llm/jsonSchema.ts`,
 `npm run schema:json`) done; 4.2 (Hono skeleton: /api/health, /api/generate returning
-the SaaS fixture, request checks, CORS, error mapping, `npm run test:api`) done.
-Next: 4.3 (plugin calls the local server).
+the SaaS fixture, request checks, CORS, error mapping, `npm run test:api`) done; 4.3
+(plugin prompt box → local server → validate-then-render) done, verified in Figma.
+Next: 4.4 (real LLM call, single attempt).
 
 Edge-case fixture: "Test cases (dark)" (`shared/examples/test-cases.json`, replaced
 `donut-cases.json`) covers donut, table and activity list states.
