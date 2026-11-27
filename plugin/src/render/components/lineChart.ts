@@ -42,7 +42,7 @@ export function renderLineChart(ctx: RenderContext, chart: LineChartComponent, w
   if (comparison) plot.appendChild(seriesLine(ctx, comparison, xs, scale, true));
   plot.appendChild(seriesLine(ctx, primary, xs, scale, false));
 
-  append(root, chartBody(ctx, plot, scale, xLabelsFor(chart.xLabels, xs), chart), { h: "FILL" });
+  chartBody(ctx, root, plot, scale, xLabelsFor(chart.xLabels, xs), chart);
   return root;
 }
 

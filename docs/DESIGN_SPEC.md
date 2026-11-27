@@ -402,8 +402,13 @@ No area fill, point markers or gradients.
 - Labels add `yPrefix` / `ySuffix` (`$30k`, `45 min`); zero is just `$0` / `0`.
   Without a suffix, values ≥ 10,000 are shortened (`12k`, `1.2M`).
 - Plot, Y axis and X labels are plain frames (shapes are placed by value);
-  everything around them is auto-layout. Shapes use constraints, so the chart
-  stretches if a designer resizes the card.
+  everything around them is auto-layout. Shapes (gridlines, lines, bars) use
+  constraints, so they stretch if a designer resizes the card.
+- Axis labels are fixed-width text placed by x/y, **never `SCALE`d**: a scaled
+  text box multiplies its own width. If a designer resizes the card, labels stay
+  put; re-rendering places them correctly.
+- The chart body is attached to the card before its plot and axes are built, so
+  every fill width is the real one from the start.
 
 **Data:** `title`, `xLabels[]` (2–24), `series[{ name, values[] }]` (1–2 series; each `values` has the same length as `xLabels`), optional `yPrefix` / `ySuffix` (e.g. `"$"`, `"k"`)
 

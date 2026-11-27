@@ -127,6 +127,12 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 - Charts: plot, Y axis and X labels are plain frames (`plainFrame()`) because shapes are
   placed by data value; everything around them is auto-layout. Shapes get constraints so
   they stretch with the card. Put chart maths in `chart/scale.ts` / `chart/segments.ts` (no `figma.*`).
+- **Never `SCALE` text.** Axis labels are fixed-width, placed by x/y, constraints `MIN`
+  (Y labels `MAX` horizontally). SCALE on text multiplied the line chart's X labels ~643×
+  (Jan was 18,871 px wide; the rest were pushed off the card and clipped).
+- **Build top-down.** Attach a frame to its fixed-width parent *before* setting FILL on
+  its children. A FILL chain built detached passes through a ~1 px width and then grows,
+  which fires constraints. `chartBody(ctx, card, …)` appends itself to the card first.
 - Donut segments are real arcs (ellipse + `arcData`), one per segment.
 - Empty lists render `emptyState()` from card.ts; `viewAll` uses `viewAllLink()`.
 - Tone badges (KPI trend, table status) use `badge()` from badge.ts.
@@ -180,6 +186,9 @@ Phases 1 (design spec + tokens) and 2 (schema + examples) done. Phase 3 in progr
 step 1 (example picker, validation, page shell, sidebar, top bar, KPI card) and
 step 2 (line + bar charts, shared chart helper) and step 3 (donut chart) done; step 4
 (data table) built, awaiting Figma test. Activity list is still a placeholder. Next: the remaining components, one per step.
+
+Fixed and verified in Figma: chart X-axis labels (were ~643× too wide, only "Jan"
+visible) via top-down `chartBody` and no SCALE on text; line and bar charts.
 
 ## Commands (run from the repo root)
 

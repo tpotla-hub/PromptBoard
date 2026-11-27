@@ -51,7 +51,8 @@ function yAxis(ctx: RenderContext, scale: AxisScale, prefix?: string, suffix?: s
     // Hugs its text; pinned to the right edge so longer labels grow leftwards.
     label.x = c.yAxisLabelWidth - label.width;
     label.y = valueToY(tick, scale.max, c.plotHeight) - labelHeight / 2;
-    label.constraints = { horizontal: "MAX", vertical: "SCALE" };
+    // Never SCALE text: a scaled text box multiplies its width (see xAxis).
+    label.constraints = { horizontal: "MAX", vertical: "MIN" };
   }
   return axis;
 }
@@ -82,20 +83,29 @@ function xAxis(ctx: RenderContext, width: number, labels: XLabel[]): FrameNode {
     label.textAutoResize = "HEIGHT"; // fixed width, truncates instead of growing
     label.x = l.align === "LEFT" ? l.x : l.align === "RIGHT" ? l.x - l.slot : l.x - l.slot / 2;
     label.y = 0;
-    label.constraints = { horizontal: "SCALE", vertical: "MIN" };
+    // Fixed width, placed by x. Not SCALE: Figma once resized this frame from
+    // ~1px to the plot width, and SCALE multiplied every label's x and width
+    // by ~643 (Jan became 18,871px wide; the rest were pushed off the card).
+    label.constraints = { horizontal: "MIN", vertical: "MIN" };
   }
   return axis;
 }
 
-/** Puts a finished plot together with its Y and X axes. */
+/**
+ * Builds the chart body inside `card`, top-down: the body is attached to the
+ * fixed-width card FIRST, and each row is attached before its children, so
+ * every FILL resolves against a real width. (Building detached and attaching
+ * at the end made FILL frames pass through a ~1px width on the way.)
+ */
 export function chartBody(
   ctx: RenderContext,
+  card: FrameNode,
   plot: FrameNode,
   scale: AxisScale,
   xLabels: XLabel[],
   affixes: { yPrefix?: string; ySuffix?: string },
 ): FrameNode {
-  const body = frame({ name: "Chart", direction: "VERTICAL", gap: c.axisLabelGap });
+  const body = append(card, frame({ name: "Chart", direction: "VERTICAL", gap: c.axisLabelGap }), { h: "FILL" });
 
   const plotRow = append(body, frame({ name: "Plot row", direction: "HORIZONTAL", gap: c.axisLabelGap }), { h: "FILL" });
   append(plotRow, yAxis(ctx, scale, affixes.yPrefix, affixes.ySuffix));

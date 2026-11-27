@@ -45,6 +45,6 @@ export function renderBarChart(ctx: RenderContext, chart: BarChartComponent, wid
     return { content: bar.label, x, slot: Math.min(layout.step, 2 * x, 2 * (plotW - x)), align: "CENTER" as const };
   });
 
-  append(root, chartBody(ctx, plot, scale, xLabels, chart), { h: "FILL" });
+  chartBody(ctx, root, plot, scale, xLabels, chart);
   return root;
 }
