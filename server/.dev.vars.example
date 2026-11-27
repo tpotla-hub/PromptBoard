@@ -1,0 +1,11 @@
+# Copy to .dev.vars (gitignored) for local development.
+# The same names are Cloudflare Workers secrets/vars in production.
+
+# Needed from step 4.4 (real LLM calls). Never commit a real key.
+ANTHROPIC_API_KEY=
+
+# "false" turns generation off (503 generation_disabled), e.g. on the demo server.
+GENERATION_ENABLED=true
+
+# Comma-separated CORS origins, or * (the Figma plugin sends Origin "null").
+ALLOWED_ORIGINS=*

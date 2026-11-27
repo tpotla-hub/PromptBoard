@@ -1,0 +1,32 @@
+// Server settings in one place. Runtime switches come from environment
+// variables (Cloudflare Workers bindings / .dev.vars locally).
+
+/** The LLM used for generation. One constant, so it's easy to switch (4.8 compares it with Haiku 5.5). */
+export const MODEL = "claude-sonnet-5-5";
+
+/** Total LLM attempts per request (first try + retries with Zod feedback). */
+export const MAX_ATTEMPTS = 3;
+
+/** Largest request body accepted, in bytes. A 500-char prompt plus options is far below this. */
+export const MAX_BODY_BYTES = 8 * 1024;
+
+/** Environment variables the server reads. All strings, all optional. */
+export interface Env {
+  /** Anthropic API key. Server-side only; never sent to clients. */
+  ANTHROPIC_API_KEY?: string;
+  /** "false" switches generation off (returns 503 generation_disabled), e.g. on the demo server. */
+  GENERATION_ENABLED?: string;
+  /** Comma-separated CORS origins, or "*" (default). The Figma plugin's iframe sends Origin "null". */
+  ALLOWED_ORIGINS?: string;
+}
+
+export function generationEnabled(env: Env): boolean {
+  return env.GENERATION_ENABLED?.trim().toLowerCase() !== "false";
+}
+
+/** "*" or a list of allowed origins, from ALLOWED_ORIGINS. */
+export function allowedOrigins(env: Env): "*" | string[] {
+  const raw = env.ALLOWED_ORIGINS?.trim();
+  if (!raw || raw === "*") return "*";
+  return raw.split(",").map((o) => o.trim()).filter(Boolean);
+}

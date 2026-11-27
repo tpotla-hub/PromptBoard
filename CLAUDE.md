@@ -93,16 +93,28 @@ plugin/   Figma plugin. manifest.json → dist/code.js, dist/ui.html; bundled by
                         type error)
 server/   Backend (Hono on Cloudflare Workers) that calls the LLM; holds the API key.
           src/ must not use Node APIs (Workers); scripts/ run in Node.
+  src/app.ts            Hono app (runtime-agnostic): CORS from ALLOWED_ORIGINS, 8 KB
+                        body limit, JSON 404/500; routes /api/health, /api/generate
+  src/routes/generate.ts  request checks (GenerateRequestSchema) → dashboard; the
+                        caller's theme/accent override the AI's; output re-validated
+  src/config.ts         MODEL, MAX_ATTEMPTS, body limit, Env (ANTHROPIC_API_KEY,
+                        GENERATION_ENABLED, ALLOWED_ORIGINS)
+  src/errors.ts         sendError(): every non-200 is an ApiError { error, message, issues? }
+  src/worker.ts         Cloudflare Workers entry
+  .dev.vars.example     local env template (copy to .dev.vars, gitignored)
   src/llm/jsonSchema.ts DashboardSchema → JSON Schema for the LLM's structured output:
                         strips keywords Claude doesn't accept (lengths, counts, ranges,
                         pattern, default) into description text, oneOf → anyOf,
                         additionalProperties: false on every object; throws on any
                         unsupported keyword
-  scripts/              print-json-schema.ts (npm run schema:json)
+  scripts/              dev.ts (local Node server, :8787), test-api.ts (in-process API
+                        tests, no network/LLM), print-json-schema.ts
 shared/   @promptboard/shared, used by plugin AND server. Exports TS source directly
           (no build step).
   src/tokens.ts         design tokens + all limits (list lengths, text lengths)
   src/spans.ts          span → card width maths (used by schema and renderer)
+  src/api.ts            /api/generate contract: GenerateRequestSchema, GenerateResponse,
+                        ApiError codes; client-agnostic (plugin now, website later)
   src/schema/           Zod schema: primitives.ts, components/ (one file per type,
                         combined in components/index.ts), dashboard.ts, issues.ts
                         (formatIssues(): Zod error → [{ path, message }], used by the
@@ -234,7 +246,9 @@ table) and step 5 (activity list) done, all verified in Figma. All six component
 have renderers (placeholderCard.ts deleted).
 
 Phase 4 in progress: step 4.1 (shared `formatIssues()`, `server/src/llm/jsonSchema.ts`,
-`npm run schema:json`) done. Next: 4.2 (Hono skeleton returning a fixture).
+`npm run schema:json`) done; 4.2 (Hono skeleton: /api/health, /api/generate returning
+the SaaS fixture, request checks, CORS, error mapping, `npm run test:api`) done.
+Next: 4.3 (plugin calls the local server).
 
 Edge-case fixture: "Test cases (dark)" (`shared/examples/test-cases.json`, replaced
 `donut-cases.json`) covers donut, table and activity list states.
@@ -268,6 +282,8 @@ npm run dev         # rebuild plugin on save
 npm run typecheck   # tsc --noEmit across all packages (esbuild doesn't type-check)
 npm run test:schema # validate shared/examples + check broken cases fail
 npm run schema:json # print + check the LLM's JSON Schema (-- --full prints all of it)
+npm run dev:server  # local backend on http://localhost:8787 (restarts on save)
+npm run test:api    # API tests in-process (no network, no LLM, free)
 ```
 
 Load in Figma desktop: Plugins → Development → Import plugin from manifest… →
