@@ -7,9 +7,13 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p scripts/tsconfig.json",
     "dev": "tsx watch scripts/dev.ts",
     "test:api": "tsx scripts/test-api.ts",
-    "schema:json": "tsx scripts/print-json-schema.ts"
+    "schema:json": "tsx scripts/print-json-schema.ts",
+    "count-tokens": "tsx scripts/count-tokens.ts",
+    "smoke": "tsx scripts/smoke.ts",
+    "spend": "tsx scripts/spend.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@promptboard/shared": "*",
     "hono": "^4.13.23",
     "zod": "^4.6.7"

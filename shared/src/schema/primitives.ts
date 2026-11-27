@@ -1,8 +1,8 @@
 // Building blocks shared by every schema.
 //
 // Every limit comes from ../tokens.ts so the spec, tokens and schema can't disagree.
-// Keep schemas JSON-Schema friendly (no transforms): in Phase 4 they're also
-// sent to the LLM as its structured-output format. Cross-field rules use
+// Keep schemas JSON-Schema friendly (no transforms): the server turns them into
+// the schema description in the LLM's system prompt. Cross-field rules use
 // refine/superRefine, which only run during validation.
 
 import * as z from "zod";

@@ -1,53 +1,38 @@
-// Prints the JSON Schema the LLM will receive as its output format, and checks it.
-// Run with: npm run schema:json            (summary + checks)
-//           npm run schema:json -- --full  (also prints the whole schema)
+// Prints the schema description the LLM sees in its system prompt, and checks it.
+// Run with: npm run schema:json            (description + checks)
+//           npm run schema:json -- --json  (also prints the model's JSON Schema)
 //
-// Fails (exit 1) if the schema contains a keyword Claude's structured outputs
-// don't accept, or if an object is missing additionalProperties: false.
+// Fails (exit 1) if the schema contains a keyword the description can't render
+// (so a rule would silently go missing from the prompt), or if a component type
+// is missing from the description.
 
-import { dashboardJsonSchema } from "../src/llm/jsonSchema";
+import { componentSchemas } from "@promptboard/shared";
+import { dashboardJsonSchema, schemaDescription } from "../src/llm/jsonSchema";
 
 const green = (s: string) => `\x1b[32m${s}\x1b[0m`;
 const red = (s: string) => `\x1b[31m${s}\x1b[0m`;
 const dim = (s: string) => `\x1b[2m${s}\x1b[0m`;
 
 let schema: Record<string, unknown>;
+let description: string;
 try {
   schema = dashboardJsonSchema();
+  description = schemaDescription(schema);
 } catch (error) {
   console.log(red(`✗ ${error instanceof Error ? error.message : String(error)}`));
   process.exit(1);
 }
 
-// Count keywords and check every object is closed.
-const counts = new Map<string, number>();
-const openObjects: string[] = [];
-const walk = (node: unknown, path: string) => {
-  if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${path}/${i}`));
-  if (!node || typeof node !== "object") return;
-  const n = node as Record<string, unknown>;
-  if (n.type === "object" && n.additionalProperties !== false) openObjects.push(path);
-  for (const [key, value] of Object.entries(n)) {
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-    if (key === "properties" || key === "$defs") {
-      for (const [name, child] of Object.entries(value as object)) walk(child, `${path}/${key}/${name}`);
-    } else if (key === "items" || key === "anyOf" || key === "allOf") walk(value, `${path}/${key}`);
-  }
-};
-walk(schema, "#");
+console.log(`\n${description}\n`);
+if (process.argv.includes("--json")) console.log(`${JSON.stringify(schema, null, 2)}\n`);
 
-const json = JSON.stringify(schema);
-console.log(`\nDashboard JSON Schema ${dim(`(${json.length.toLocaleString()} chars, ~${Math.round(json.length / 4).toLocaleString()} tokens)`)}\n`);
-console.log(`  Keywords: ${[...counts].sort().map(([k, n]) => `${k} ×${n}`).join(", ")}`);
-
-const variants = ((schema.properties as any)?.rows?.items?.properties?.components?.items?.anyOf ?? []) as any[];
-console.log(`  Component variants: ${variants.map((v) => v.properties?.type?.const).join(", ") || red("none found")}`);
-
-if (process.argv.includes("--full")) console.log(`\n${JSON.stringify(schema, null, 2)}`);
-
+const types = componentSchemas.map((s) => s.shape.type.value);
+const missing = types.filter((t) => !description.includes(`type: "${t}"`));
+console.log(dim(`Schema description: ${description.length.toLocaleString()} chars (~${Math.round(description.length / 4).toLocaleString()} tokens)`));
+console.log(dim(`Component types: ${types.join(", ")}`));
 console.log();
-if (openObjects.length > 0) {
-  console.log(red(`✗ Objects without additionalProperties: false:\n    ${openObjects.join("\n    ")}`));
+if (missing.length > 0) {
+  console.log(red(`✗ Component types missing from the description: ${missing.join(", ")}`));
   process.exit(1);
 }
-console.log(green("✓ Only supported keywords; every object is closed."));
+console.log(green("✓ Every keyword is rendered; every component type is described."));

@@ -1,9 +1,18 @@
 // API tests, in-process (no server, no network, no LLM calls, no cost).
+// Every app here gets a FAKE model; the real callModel is never used.
 // Run with: npm run test:api
 
-import { DashboardSchema, MAX_PROMPT_CHARS, type ApiError, type GenerateResponse } from "@promptboard/shared";
-import { app } from "../src/app";
+import { DashboardSchema, DEFAULT_ACCENT, formatIssues, MAX_PROMPT_CHARS, type ApiError, type GenerateResponse } from "@promptboard/shared";
+import { examples } from "@promptboard/shared/examples";
+import { createApp } from "../src/app";
 import type { Env } from "../src/config";
+import type { CallModel, CallUsage, ModelResult } from "../src/llm/client";
+
+const fixture = examples.find((e) => e.id === "saas-analytics")!.data;
+const usage: CallUsage = { model: "fake", inputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0, outputTokens: 0, thinkingTokens: 0, costUsd: 0, ms: 0 };
+const fakeModel = (result: ModelResult): CallModel => async () => result;
+const validModel = fakeModel({ ok: true, text: JSON.stringify(fixture), usage });
+const app = createApp({ callModel: validModel });
 
 const green = (s: string) => `\x1b[32m${s}\x1b[0m`;
 const red = (s: string) => `\x1b[31m${s}\x1b[0m`;
@@ -23,8 +32,8 @@ function expect(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-const post = (body: string, env: Env = {}, headers: Record<string, string> = {}) =>
-  app.request("/api/generate", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body }, env);
+const post = (body: string, env: Env = {}, headers: Record<string, string> = {}, target = app) =>
+  target.request("/api/generate", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body }, env);
 
 async function expectError(res: Response, status: number, code: ApiError["error"]) {
   const json = (await res.json()) as ApiError;
@@ -47,7 +56,7 @@ await check("POST /api/generate → 200 with a valid dashboard", async () => {
   expect(res.status === 200, `status ${res.status}`);
   const json = (await res.json()) as GenerateResponse;
   expect(DashboardSchema.safeParse(json.dashboard).success, "dashboard fails DashboardSchema");
-  expect(json.attempts === 0, `attempts ${json.attempts}, expected 0 (fixture)`);
+  expect(json.attempts === 1, `attempts ${json.attempts}, expected 1`);
   return `"${json.dashboard.title}"`;
 });
 
@@ -119,6 +128,215 @@ await check("CORS with an ALLOWED_ORIGINS list: listed origin echoed, others not
   expect(ok.headers.get("access-control-allow-origin") === "https://promptboard.example", "listed origin not echoed");
   const other = await post(JSON.stringify({ prompt: "x" }), env, { Origin: "https://evil.example" });
   expect(!other.headers.get("access-control-allow-origin"), "unlisted origin was allowed");
+});
+
+console.log("\nModel outcomes (fake model)\n");
+
+const withModel = (result: ModelResult) => createApp({ callModel: fakeModel(result) });
+
+await check("output fails the schema → 422 invalid_output with issues and attempts", async () => {
+  const broken = { ...(structuredClone(fixture) as object), title: "x".repeat(60) };
+  const res = await post(JSON.stringify({ prompt: "x" }), {}, {}, withModel({ ok: true, text: JSON.stringify(broken), usage }));
+  const json = await expectError(res, 422, "invalid_output");
+  expect(json.attempts === 1, `attempts ${json.attempts}`);
+  expect(json.issues?.some((i) => i.path === "title"), `issues ${JSON.stringify(json.issues)}`);
+  return json.issues!.map((i) => `${i.path}: ${i.message}`).join("; ");
+});
+
+await check("output that isn't JSON → 422 invalid_output", async () => {
+  await expectError(await post(JSON.stringify({ prompt: "x" }), {}, {}, withModel({ ok: true, text: "{oops", usage })), 422, "invalid_output");
+});
+
+await check("output cut off (max_tokens) → 422 invalid_output", async () => {
+  const res = await post(JSON.stringify({ prompt: "x" }), {}, {}, withModel({ ok: false, reason: "max_tokens", message: "cut off", usage }));
+  await expectError(res, 422, "invalid_output");
+});
+
+await check("refusal → 502 refused", async () => {
+  const res = await post(JSON.stringify({ prompt: "x" }), {}, {}, withModel({ ok: false, reason: "refused", message: "declined", usage }));
+  await expectError(res, 502, "refused");
+});
+
+await check("API error → 502 model_error, message passed through", async () => {
+  const res = await post(JSON.stringify({ prompt: "x" }), {}, {}, withModel({ ok: false, reason: "api_error", message: "Couldn't reach the LLM." }));
+  const json = await expectError(res, 502, "model_error");
+  return json.message;
+});
+
+await check("real callModel without an API key → 502 model_error, no network call", async () => {
+  const { callModel } = await import("../src/llm/client");
+  const json = await expectError(await post(JSON.stringify({ prompt: "x" }), {}, {}, createApp({ callModel })), 502, "model_error");
+  return json.message;
+});
+
+await check("caller's theme/accent still override the model's output", async () => {
+  const res = await post(JSON.stringify({ prompt: "x", theme: "light", accent: "#0F766E" }));
+  const { dashboard } = (await res.json()) as GenerateResponse;
+  expect(dashboard.theme === "light" && dashboard.accent === "#0F766E", `${dashboard.theme} ${dashboard.accent}`);
+});
+
+console.log("\nModel output shape (normalize before Zod)\n");
+
+const { dashboardJsonSchema, schemaDescription } = await import("../src/llm/jsonSchema");
+const { SYSTEM_PROMPT } = await import("../src/llm/prompt");
+const { stripJsonFence } = await import("../src/generate");
+const { normalizeModelOutput, toModelShape } = await import("../src/llm/modelShape");
+const modelSchema = dashboardJsonSchema();
+const validExamples = examples.filter((e) => !e.invalid);
+type Obj = Record<string, any>;
+const clone = <T>(v: T): T => structuredClone(v);
+const sorted = (v: unknown): unknown =>
+  Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, sorted(x)])) : v;
+const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+const withoutSpans = (d: Obj) => ({ ...d, rows: d.rows.map((r: Obj) => ({ components: r.components.map(({ span, ...c }: Obj) => c) })) });
+/** Drops booleans equal to what a missing one means (false; upIsGood defaults to true). */
+const withoutImpliedBooleans = (v: unknown): unknown =>
+  Array.isArray(v) ? v.map(withoutImpliedBooleans) : v && typeof v === "object"
+    ? Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== false && !(k === "upIsGood" && x === true)).map(([k, x]) => [k, withoutImpliedBooleans(x)]))
+    : v;
+const emptyStrings = (v: unknown, path = ""): string[] =>
+  v === "" ? [path] : v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => emptyStrings(x, `${path}.${k}`)) : [];
+
+/** Problems with a value against the model's JSON Schema: missing required, extra keys, wrong types. */
+function conforms(value: unknown, schema: Obj, path = "#"): string[] {
+  if (schema.anyOf) {
+    const results = (schema.anyOf as Obj[]).map((v) => conforms(value, v, path));
+    return results.find((r) => r.length === 0) ?? results.reduce((a, b) => (a.length <= b.length ? a : b));
+  }
+  if (schema.const !== undefined) return value === schema.const ? [] : [`${path}: expected ${JSON.stringify(schema.const)}`];
+  const t = schema.type;
+  if (t === "string" || t === "boolean") return typeof value === t ? [] : [`${path}: expected ${t}`];
+  if (t === "number" || t === "integer") return typeof value === "number" ? [] : [`${path}: expected number`];
+  if (t === "array") return Array.isArray(value) ? value.flatMap((x, i) => conforms(x, schema.items, `${path}[${i}]`)) : [`${path}: expected array`];
+  if (t === "object") {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return [`${path}: expected object`];
+    const v = value as Obj;
+    return [
+      ...(schema.required as string[]).filter((k) => !(k in v)).map((k) => `${path}.${k}: missing`),
+      ...Object.keys(v).filter((k) => !(k in schema.properties)).map((k) => `${path}.${k}: not in schema`),
+      ...Object.entries(v).flatMap(([k, x]) => (schema.properties[k] ? conforms(x, schema.properties[k], `${path}.${k}`) : [])),
+    ];
+  }
+  return [];
+}
+
+await check("system prompt contains the schema description and the example in model shape", async () => {
+  expect(SYSTEM_PROMPT.includes(schemaDescription()), "schema description missing");
+  expect(SYSTEM_PROMPT.includes(JSON.stringify(toModelShape(fixture))), "model-shaped example missing");
+  return `${SYSTEM_PROMPT.length.toLocaleString()} chars`;
+});
+
+for (const ex of validExamples) {
+  await check(`${ex.id}: model shape fits the model schema; normalized, it's the same dashboard`, async () => {
+    const shaped = toModelShape(ex.data);
+    const problems = conforms(shaped, modelSchema);
+    expect(problems.length === 0, problems.slice(0, 3).join("; "));
+    const back = normalizeModelOutput(shaped) as Obj;
+    expect(DashboardSchema.safeParse(back).success, "normalized output fails DashboardSchema");
+    const essence = (d: Obj) => withoutImpliedBooleans(withoutSpans(d));
+    expect(same(essence(back), essence(ex.data as Obj)), "differs from the original (besides spans and implied booleans)");
+    expect(emptyStrings(back).length === 0, `"" left at ${emptyStrings(back).join(", ")}`);
+  });
+}
+
+const shapedFixture = () => toModelShape(fixture) as Obj;
+
+await check('"" on optional fields becomes a missing field (accent "" → default accent)', async () => {
+  const d = shapedFixture();
+  d.subtitle = "";
+  d.accent = "";
+  d.sidebar.navItems[0].icon = "";
+  const kpi = d.rows[0].components[0];
+  kpi.trend.comparison = "";
+  const out = normalizeModelOutput(d) as Obj;
+  expect(!("subtitle" in out) && !("accent" in out), `subtitle/accent still present`);
+  expect(!("icon" in out.sidebar.navItems[0]), "icon still present");
+  expect(!("comparison" in out.rows[0].components[0].trend), "comparison still present");
+  const parsed = DashboardSchema.parse(out);
+  expect(parsed.accent === DEFAULT_ACCENT, `accent ${parsed.accent}`);
+});
+
+await check('"" on a required field is kept, and Zod rejects it (no repair)', async () => {
+  const d = shapedFixture();
+  d.title = "";
+  d.rows[0].components[0].label = "";
+  const out = normalizeModelOutput(d) as Obj;
+  expect(out.title === "" && out.rows[0].components[0].label === "", "required \"\" was removed");
+  const result = DashboardSchema.safeParse(out);
+  expect(!result.success, "passed validation");
+  const paths = formatIssues(result.error).map((i) => i.path);
+  expect(paths.includes("title") && paths.includes("rows[0].components[0].label"), `issues at ${paths.join(", ")}`);
+  return paths.join(", ");
+});
+
+await check("table cells: status objects and strings survive; \"\" in a cell is rejected", async () => {
+  const d = toModelShape(examples.find((e) => e.id === "test-cases")!.data) as Obj;
+  const table = d.rows.flatMap((r: Obj) => r.components).find((c: Obj) => c.type === "dataTable" && c.rows.length > 0 && c.columns.some((col: Obj) => col.type === "status"));
+  expect(table, "no table with a status column in test-cases");
+  const out = normalizeModelOutput(clone(d)) as Obj;
+  expect(same(out, normalizeModelOutput(d)) && DashboardSchema.safeParse(out).success, "valid table changed or failed");
+  table.rows[0].cells[0] = "";
+  expect(!DashboardSchema.safeParse(normalizeModelOutput(d)).success, "empty cell passed validation");
+});
+
+await check("false booleans are kept (active, viewAll, upIsGood)", async () => {
+  const out = normalizeModelOutput(shapedFixture()) as Obj;
+  expect(out.sidebar.navItems.some((n: Obj) => n.active === false), "no active: false left");
+  const kpis = out.rows[0].components as Obj[];
+  expect(kpis.some((k) => k.trend?.upIsGood === false), "upIsGood: false lost");
+});
+
+await check("keys DashboardSchema doesn't know are dropped (root and nested)", async () => {
+  const d = shapedFixture();
+  d.extra = 1;
+  d.rows[0].components[0].note = "x";
+  d.rows[0].components[0].trend.color = "red";
+  const out = normalizeModelOutput(d) as Obj;
+  const kpi = out.rows[0].components[0];
+  expect(!("extra" in out) && !("note" in kpi) && !("color" in kpi.trend), JSON.stringify(Object.keys(kpi)));
+});
+
+await check("POST /api/generate with model-shaped output → 200, plain DashboardSchema (no \"\")", async () => {
+  const d = shapedFixture();
+  d.dateRange = "";
+  const shapedApp = createApp({ callModel: fakeModel({ ok: true, text: JSON.stringify(d), usage }) });
+  const res = await post(JSON.stringify({ prompt: "x" }), {}, {}, shapedApp);
+  expect(res.status === 200, `status ${res.status}`);
+  const { dashboard } = (await res.json()) as GenerateResponse;
+  expect(emptyStrings(dashboard).length === 0, `"" at ${emptyStrings(dashboard).join(", ")}`);
+  expect(!("dateRange" in dashboard), "dateRange still present");
+});
+
+console.log("\nParsing the model's text (no API-enforced format)\n");
+
+const fixtureText = JSON.stringify(toModelShape(fixture));
+const appFor = (text: string) => createApp({ callModel: fakeModel({ ok: true, text, usage }) });
+
+for (const [name, text] of [
+  ["```json fence", "```json\n" + fixtureText + "\n```"],
+  ["``` fence (no language)", "```\n" + fixtureText + "\n```"],
+  ["surrounding whitespace", "\n  " + fixtureText + "  \n"],
+] as const) {
+  await check(`${name} → parsed, 200`, async () => {
+    const res = await post(JSON.stringify({ prompt: "x" }), {}, {}, appFor(text));
+    expect(res.status === 200, `status ${res.status}`);
+  });
+}
+
+for (const [name, text] of [
+  ["prose before the JSON", "Here is your dashboard:\n" + fixtureText],
+  ["prose after a fence", "```json\n" + fixtureText + "\n```\nHope this helps!"],
+  ["two JSON objects", fixtureText + "\n" + fixtureText],
+  ["truncated JSON", fixtureText.slice(0, -20)],
+] as const) {
+  await check(`${name} → 422 invalid_output (not repaired)`, async () => {
+    await expectError(await post(JSON.stringify({ prompt: "x" }), {}, {}, appFor(text)), 422, "invalid_output");
+  });
+}
+
+await check("stripJsonFence only removes a fence wrapping the whole text", async () => {
+  expect(stripJsonFence("```json\n{}\n```") === "{}", "fence not removed");
+  expect(stripJsonFence('{"a":"```"}') === '{"a":"```"}', "changed text without a fence");
 });
 
 console.log();

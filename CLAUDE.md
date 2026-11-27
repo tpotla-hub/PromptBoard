@@ -72,7 +72,7 @@ renderer).
 | Schema/validation | Zod, in `shared/` |
 | Backend | Node.js + TypeScript with Hono |
 | Hosting | Vercel or Cloudflare Workers (serverless) |
-| AI | LLM API with structured output (Claude or OpenAI) |
+| AI | Claude API (JSON described in the prompt, validated with Zod) |
 
 ## Repo structure (npm workspaces monorepo)
 
@@ -98,22 +98,38 @@ plugin/   Figma plugin. manifest.json → dist/code.js, dist/ui.html; bundled by
                         type error)
 server/   Backend (Hono on Cloudflare Workers) that calls the LLM; holds the API key.
           src/ must not use Node APIs (Workers); scripts/ run in Node.
-  src/app.ts            Hono app (runtime-agnostic): CORS from ALLOWED_ORIGINS, 8 KB
+  src/app.ts            createApp({ callModel }) (tests inject a fake model); Hono,
+                        runtime-agnostic: CORS from ALLOWED_ORIGINS, 8 KB
                         body limit, JSON 404/500; routes /api/health, /api/generate
   src/routes/generate.ts  request checks (GenerateRequestSchema) → dashboard; the
                         caller's theme/accent override the AI's; output re-validated
+  src/generate.ts       generateDashboard(prompt, env, callModel): model call → strip a
+                        ```json fence → JSON.parse → normalizeModelOutput → DashboardSchema;
+                        never repairs output (4.4: single attempt)
+  src/llm/client.ts     callModel(): the only LLM call (Sonnet 5.5, no output_config.format,
+                        effort "low", cached system prompt); returns text or a typed
+                        failure (refused / max_tokens / no_api_key / api_error) + usage
+  src/llm/prompt.ts     SYSTEM_PROMPT, limits interpolated from tokens.ts; user's explicit
+                        layout choices first, default layout only for the rest; ends
+                        with schemaDescription() + an example in the model's shape
   src/config.ts         MODEL, MAX_ATTEMPTS, body limit, Env (ANTHROPIC_API_KEY,
                         GENERATION_ENABLED, ALLOWED_ORIGINS)
   src/errors.ts         sendError(): every non-200 is an ApiError { error, message, issues? }
   src/worker.ts         Cloudflare Workers entry
   .dev.vars.example     local env template (copy to .dev.vars, gitignored)
-  src/llm/jsonSchema.ts DashboardSchema → JSON Schema for the LLM's structured output:
-                        strips keywords Claude doesn't accept (lengths, counts, ranges,
-                        pattern, default) into description text, oneOf → anyOf,
-                        additionalProperties: false on every object; throws on any
-                        unsupported keyword
-  scripts/              dev.ts (local Node server, :8787), test-api.ts (in-process API
-                        tests, no network/LLM), print-json-schema.ts
+  src/llm/jsonSchema.ts DashboardSchema → the model's schema: limits (lengths, counts,
+                        ranges, pattern, default) become description text; requireScalars
+                        (every optional string/boolean required, "" = none);
+                        schemaDescription() renders it as compact TypeScript for the
+                        prompt; throws on a keyword it can't render
+  src/llm/modelShape.ts normalizeModelOutput() (model shape → DashboardSchema input: "" on
+                        an optional field → missing, unknown keys dropped; "" on a
+                        required field is left for Zod to reject) and toModelShape()
+                        (the prompt's example); both driven by DashboardSchema's JSON Schema
+  scripts/              dev.ts (local Node server, :8787; logs LLM spend), test-api.ts
+                        (in-process, fake model, free), print-json-schema.ts,
+                        count-tokens.ts (free input-size check), smoke.ts (REAL calls,
+                        asks first, budget guard), spend.ts (ledger in .spend-log.jsonl)
 shared/   @promptboard/shared, used by plugin AND server. Exports TS source directly
           (no build step).
   src/tokens.ts         design tokens + all limits (list lengths, text lengths)
@@ -187,7 +203,7 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 - **Components are a discriminated union on `type`.** To add a type: spec section →
   limits in `tokens.ts` → schema file in `components/` → add to `componentSchemas`.
 - **Never hard-code limits in the schema.** Import them from `tokens.ts`.
-- **Keep it JSON-Schema friendly** (it becomes the LLM's structured-output format in Phase 4):
+- **Keep it JSON-Schema friendly** (it becomes the schema description in the LLM's prompt):
   no transforms; cross-field checks via `refine`/`superRefine` with readable messages,
   since those messages are fed back to the AI on retry.
 - **Reject, don't truncate.** Over-limit lists fail validation; `viewAll: true` signals
@@ -207,9 +223,11 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 - **Renderer first, AI second.** A good renderer makes AI bugs easy to see.
 - **The API key lives only on the backend.** Never put it in plugin code, which ships to users.
 - **One repo, TypeScript everywhere**, so plugin and server share one schema.
-- **Structured output guarantees shape, Zod guarantees limits.** Claude's structured
-  outputs don't enforce lengths, counts or refines, so the server validates with Zod and
-  retries with the issues as feedback (max 3 attempts). Never trim or repair AI output.
+- **Zod guarantees shape and limits; the retry loop fixes failures.** The model gets the
+  schema as a description in its system prompt (no API-enforced output format; see
+  Phase 4 decisions). The server validates with Zod and retries with the issues as
+  feedback (max 3 attempts). Never trim or repair AI output; stripping a ```json fence
+  around the whole reply counts as parsing.
 
 ## Phase 4 decisions
 
@@ -218,6 +236,19 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 - **Hosting:** Cloudflare Workers (free tier). Hono app is runtime-agnostic; a Node entry
   is for local dev only.
 - **No refusal fallback, no beta headers.** A refusal returns 502 `refused`.
+- **No structured outputs (tried in 4.4, dropped).** Sending DashboardSchema as
+  `output_config.format` was rejected on every request with 400 "The compiled grammar
+  is too large, which would cause performance issues". It was at the documented limits
+  (24 optional properties, max 24; 2 union properties, max 16). Making every optional
+  scalar required (24 → 2 optional, no new unions) still got the same 400, so the size
+  comes from the structure itself (6-way component union in `rows[].components[]`, each
+  variant with nested arrays), which the docs say can fail even under every limit.
+  Shrinking it would mean cutting components or splitting the request, so we switched:
+  the schema is described in the cached system prompt, and Zod + retries guarantee the
+  result. Rejected requests cost nothing.
+- **Model shape: every field present.** The model always gives every string and
+  boolean ("" = none, spans always given); `normalizeModelOutput()` maps that back to
+  DashboardSchema before Zod, so the plugin receives exactly DashboardSchema.
 - **Budget: $5 of prepaid credits for all of Phase 4** (auto-reload off). Before every
   real LLM run, state the estimated cost and wait for approval. Keep smoke tests minimal;
   cache the system prompt.
@@ -240,7 +271,8 @@ would receive the result via a short code and only draw it. So:
 2. Define the schema in `shared/src/schema/` + 3 example dashboards. **Done.**
 3. Build the renderer with no AI: a hardcoded description renders cleanly. Hardest phase.
 4. Add the AI: backend calls the LLM, validates the result with Zod, retries on failure.
-5. Polish: prompt UI, theme/color picker, loading/error states, realistic data.
+5. Polish: prompt UI, theme/color picker, loading/error states, realistic data, and a
+   dashboard width option (e.g. 1280 / 1440 / 1920) set by the renderer, not the AI.
 6. Package for the portfolio: README, demo GIF, case study, maybe Figma Community.
 
 **Current status:** monorepo skeleton set up; the plugin shows a "PromptBoard" window.
@@ -254,7 +286,12 @@ Phase 4 in progress: step 4.1 (shared `formatIssues()`, `server/src/llm/jsonSche
 `npm run schema:json`) done; 4.2 (Hono skeleton: /api/health, /api/generate returning
 the SaaS fixture, request checks, CORS, error mapping, `npm run test:api`) done; 4.3
 (plugin prompt box → local server → validate-then-render) done, verified in Figma.
-Next: 4.4 (real LLM call, single attempt).
+4.4 (real LLM call, single attempt: prompt, client, spend ledger, smoke script) done,
+verified in Figma (2 real prompts rendered and followed the user's choices). Structured
+outputs dropped after the "compiled grammar is too large" 400 (see Phase 4 decisions);
+now schema-in-prompt + normalize + Zod. Smoke test: 4/4 valid on the first attempt
+(incl. teal accent, 6-plan donut, pie → donut, full-width bar on top, requested order),
+~$0.012–0.027 per call, 6–9 s; Phase 4 spend so far $0.07 of $5. Next: 4.5 (retry loop).
 
 Edge-case fixture: "Test cases (dark)" (`shared/examples/test-cases.json`, replaced
 `donut-cases.json`) covers donut, table and activity list states.
@@ -287,9 +324,12 @@ npm run build       # bundle plugin → plugin/dist
 npm run dev         # rebuild plugin on save
 npm run typecheck   # tsc --noEmit across all packages (esbuild doesn't type-check)
 npm run test:schema # validate shared/examples + check broken cases fail
-npm run schema:json # print + check the LLM's JSON Schema (-- --full prints all of it)
+npm run schema:json # print + check the prompt's schema description (-- --json adds the JSON Schema)
 npm run dev:server  # local backend on http://localhost:8787 (restarts on save)
-npm run test:api    # API tests in-process (no network, no LLM, free)
+npm run test:api    # API tests in-process (fake model: no network, no LLM, free)
+npm run count-tokens # free: input tokens of one generation request (needs the key)
+npm run smoke       # REAL LLM calls (costs money; asks first; -- --layout adds prompt 4)
+npm run spend       # LLM spend so far vs the $5 Phase 4 budget
 ```
 
 Load in Figma desktop: Plugins → Development → Import plugin from manifest… →

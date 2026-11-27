@@ -504,8 +504,8 @@ crowds a 112px hole.
 - Cells are strings, except in status columns, where they are
   `{ text, tone: "positive" | "negative" | "neutral" }`.
 
-**Why cells are an ordered array, not `{ columnKey: value }`:** the AI's
-structured output handles fixed-shape arrays more reliably than objects with
+**Why cells are an ordered array, not `{ columnKey: value }`:** the AI
+produces fixed-shape arrays more reliably than objects with
 arbitrary keys, and the schema can check that each row has the right number of
 cells.
 
