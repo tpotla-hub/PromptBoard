@@ -7,6 +7,15 @@ export const MODEL = "claude-sonnet-5-5";
 /** Total LLM attempts per request (first try + retries with Zod feedback). */
 export const MAX_ATTEMPTS = 3;
 
+/**
+ * No new attempt starts this long after the request began (the plugin gives up
+ * at 90 s; one attempt usually takes 6–9 s but can wait up to 60 s).
+ */
+export const RETRY_DEADLINE_MS = 45_000;
+
+/** Most validation issues listed in one retry message (the rest are counted). */
+export const MAX_FEEDBACK_ISSUES = 20;
+
 /** Largest request body accepted, in bytes. A 500-char prompt plus options is far below this. */
 export const MAX_BODY_BYTES = 8 * 1024;
 

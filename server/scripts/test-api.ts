@@ -11,7 +11,9 @@ import type { CallModel, CallUsage, ModelResult } from "../src/llm/client";
 const fixture = examples.find((e) => e.id === "saas-analytics")!.data;
 const usage: CallUsage = { model: "fake", inputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0, outputTokens: 0, thinkingTokens: 0, costUsd: 0, ms: 0 };
 const fakeModel = (result: ModelResult): CallModel => async () => result;
-const validModel = fakeModel({ ok: true, text: JSON.stringify(fixture), usage });
+/** A successful fake reply; the assistant turn is the text, as the real client would replay it. */
+const reply = (text: string): ModelResult => ({ ok: true, text, assistant: { role: "assistant", content: text }, usage });
+const validModel = fakeModel(reply(JSON.stringify(fixture)));
 const app = createApp({ callModel: validModel });
 
 const green = (s: string) => `\x1b[32m${s}\x1b[0m`;
@@ -134,17 +136,18 @@ console.log("\nModel outcomes (fake model)\n");
 
 const withModel = (result: ModelResult) => createApp({ callModel: fakeModel(result) });
 
-await check("output fails the schema → 422 invalid_output with issues and attempts", async () => {
+await check("output always fails the schema → 422 invalid_output after 3 attempts, with issues", async () => {
   const broken = { ...(structuredClone(fixture) as object), title: "x".repeat(60) };
-  const res = await post(JSON.stringify({ prompt: "x" }), {}, {}, withModel({ ok: true, text: JSON.stringify(broken), usage }));
+  const res = await post(JSON.stringify({ prompt: "x" }), {}, {}, withModel(reply(JSON.stringify(broken))));
   const json = await expectError(res, 422, "invalid_output");
-  expect(json.attempts === 1, `attempts ${json.attempts}`);
+  expect(json.attempts === 3, `attempts ${json.attempts}`);
   expect(json.issues?.some((i) => i.path === "title"), `issues ${JSON.stringify(json.issues)}`);
   return json.issues!.map((i) => `${i.path}: ${i.message}`).join("; ");
 });
 
-await check("output that isn't JSON → 422 invalid_output", async () => {
-  await expectError(await post(JSON.stringify({ prompt: "x" }), {}, {}, withModel({ ok: true, text: "{oops", usage })), 422, "invalid_output");
+await check("output that's never JSON → 422 invalid_output after 3 attempts", async () => {
+  const json = await expectError(await post(JSON.stringify({ prompt: "x" }), {}, {}, withModel(reply("{oops"))), 422, "invalid_output");
+  expect(json.attempts === 3, `attempts ${json.attempts}`);
 });
 
 await check("output cut off (max_tokens) → 422 invalid_output", async () => {
@@ -173,6 +176,111 @@ await check("caller's theme/accent still override the model's output", async () 
   const res = await post(JSON.stringify({ prompt: "x", theme: "light", accent: "#0F766E" }));
   const { dashboard } = (await res.json()) as GenerateResponse;
   expect(dashboard.theme === "light" && dashboard.accent === "#0F766E", `${dashboard.theme} ${dashboard.accent}`);
+});
+
+console.log("\nRetry loop (scripted fake model)\n");
+
+const { generateDashboard } = await import("../src/generate");
+const { MAX_FEEDBACK_ISSUES, RETRY_DEADLINE_MS } = await import("../src/config");
+type Msg = { role: string; content: unknown };
+/** A fake model that returns `script` in order (the last one repeats) and records each conversation it got. */
+function scripted(...script: ModelResult[]) {
+  const calls: Msg[][] = [];
+  const model: CallModel = async (messages) => {
+    calls.push(structuredClone(messages) as Msg[]);
+    return script[Math.min(calls.length - 1, script.length - 1)];
+  };
+  return { model, calls };
+}
+const validText = JSON.stringify(fixture);
+const tooLongTitle = JSON.stringify({ ...(structuredClone(fixture) as object), title: "x".repeat(60) });
+
+await check("valid on attempt 1 → 1 call, attempts 1", async () => {
+  const { model, calls } = scripted(reply(validText));
+  const r = await generateDashboard("p", {}, model);
+  expect(r.ok && r.attempts === 1 && calls.length === 1 && r.failed.length === 0, JSON.stringify({ ok: r.ok, attempts: r.attempts, calls: calls.length }));
+});
+
+await check("invalid then valid → attempts 2; retry continues the conversation with the issues", async () => {
+  const { model, calls } = scripted(reply(tooLongTitle), reply(validText));
+  const r = await generateDashboard("my prompt", {}, model);
+  expect(r.ok && r.attempts === 2 && calls.length === 2, `ok ${r.ok}, attempts ${r.attempts}, calls ${calls.length}`);
+  const second = calls[1];
+  expect(second.length === 3, `${second.length} messages`);
+  expect(second[0].role === "user" && second[0].content === "my prompt", "first turn isn't the prompt");
+  expect(second[1].role === "assistant" && second[1].content === tooLongTitle, "assistant turn isn't the exact first reply");
+  const feedback = String(second[2].content);
+  expect(second[2].role === "user" && feedback.includes("- title: must be at most 40 characters"), feedback);
+  expect(r.failed[0].kind === "schema" && r.failed[0].feedback === feedback, "failed attempt not recorded");
+  return feedback.split("\n")[1];
+});
+
+await check("not JSON then valid → attempts 2, parse feedback", async () => {
+  const { model, calls } = scripted(reply("Sure! Here it is: {"), reply(validText));
+  const r = await generateDashboard("p", {}, model);
+  expect(r.ok && r.attempts === 2, `ok ${r.ok}, attempts ${r.attempts}`);
+  expect(String(calls[1][2].content).startsWith("Your reply was not a single JSON object."), String(calls[1][2].content));
+  expect(r.failed[0].kind === "parse", r.failed[0].kind);
+});
+
+await check("invalid 3 times → 422 with the last attempt's issues, exactly 3 calls, usage for each", async () => {
+  const lastBroken = JSON.stringify({ ...(structuredClone(fixture) as object), dateRange: "y".repeat(30) });
+  const { model, calls } = scripted(reply(tooLongTitle), reply(tooLongTitle), reply(lastBroken));
+  const r = await generateDashboard("p", {}, model);
+  expect(!r.ok && r.error === "invalid_output" && r.attempts === 3 && calls.length === 3, `attempts ${r.attempts}, calls ${calls.length}`);
+  expect(r.issues?.length === 1 && r.issues[0].path === "dateRange", JSON.stringify(r.issues));
+  expect(r.usage.length === 3 && r.failed.length === 3 && r.failed[2].feedback === undefined, `usage ${r.usage.length}, failed ${r.failed.length}`);
+  expect(calls[2].length === 5, `attempt 3 got ${calls[2].length} messages`);
+});
+
+await check("refused on attempt 2 → 502 refused, no 3rd call", async () => {
+  const { model, calls } = scripted(reply(tooLongTitle), { ok: false, reason: "refused", message: "declined", usage });
+  const r = await generateDashboard("p", {}, model);
+  expect(!r.ok && r.error === "refused" && r.attempts === 2 && calls.length === 2, `error ${!r.ok && r.error}, calls ${calls.length}`);
+});
+
+for (const reason of ["api_error", "max_tokens"] as const) {
+  await check(`${reason} → no retry`, async () => {
+    const { model, calls } = scripted({ ok: false, reason, message: reason, usage }, reply(validText));
+    const r = await generateDashboard("p", {}, model);
+    expect(!r.ok && calls.length === 1, `calls ${calls.length}`);
+  });
+}
+
+await check(`no new attempt after ${RETRY_DEADLINE_MS / 1000} s (injected clock)`, async () => {
+  let t = 0;
+  const { model, calls } = scripted(reply(tooLongTitle), reply(validText));
+  const slow: CallModel = async (m, e) => {
+    t += RETRY_DEADLINE_MS; // this attempt took the whole budget
+    return model(m, e);
+  };
+  const r = await generateDashboard("p", {}, slow, { now: () => t });
+  expect(!r.ok && r.error === "invalid_output" && calls.length === 1, `ok ${r.ok}, calls ${calls.length}`);
+  expect(!r.ok && r.message.includes("No time left"), !r.ok ? r.message : "");
+});
+
+await check('"" on a required field reaches the feedback as "must not be empty"', async () => {
+  const shaped = (await import("../src/llm/modelShape")).toModelShape(fixture) as Record<string, unknown>;
+  shaped.title = "";
+  const { model, calls } = scripted(reply(JSON.stringify(shaped)), reply(validText));
+  await generateDashboard("p", {}, model);
+  expect(String(calls[1][2].content).includes("- title: must not be empty"), String(calls[1][2].content));
+});
+
+await check(`feedback lists at most ${MAX_FEEDBACK_ISSUES} issues, then "…and N more"`, async () => {
+  const { validationFeedback } = await import("../src/llm/feedback");
+  const issues = Array.from({ length: MAX_FEEDBACK_ISSUES + 5 }, (_, i) => ({ path: `p${i}`, message: "bad" }));
+  const text = validationFeedback(issues);
+  expect(text.split("\n").filter((l) => l.startsWith("- p")).length === MAX_FEEDBACK_ISSUES, "wrong count");
+  expect(text.includes("- …and 5 more"), text);
+});
+
+await check("POST /api/generate: invalid then valid → 200 with attempts 2", async () => {
+  const { model } = scripted(reply(tooLongTitle), reply(validText));
+  const res = await post(JSON.stringify({ prompt: "x" }), {}, {}, createApp({ callModel: model }));
+  expect(res.status === 200, `status ${res.status}`);
+  const json = (await res.json()) as GenerateResponse;
+  expect(json.attempts === 2, `attempts ${json.attempts}`);
 });
 
 console.log("\nModel output shape (normalize before Zod)\n");
@@ -299,7 +407,7 @@ await check("keys DashboardSchema doesn't know are dropped (root and nested)", a
 await check("POST /api/generate with model-shaped output → 200, plain DashboardSchema (no \"\")", async () => {
   const d = shapedFixture();
   d.dateRange = "";
-  const shapedApp = createApp({ callModel: fakeModel({ ok: true, text: JSON.stringify(d), usage }) });
+  const shapedApp = createApp({ callModel: fakeModel(reply(JSON.stringify(d))) });
   const res = await post(JSON.stringify({ prompt: "x" }), {}, {}, shapedApp);
   expect(res.status === 200, `status ${res.status}`);
   const { dashboard } = (await res.json()) as GenerateResponse;
@@ -310,7 +418,7 @@ await check("POST /api/generate with model-shaped output → 200, plain Dashboar
 console.log("\nParsing the model's text (no API-enforced format)\n");
 
 const fixtureText = JSON.stringify(toModelShape(fixture));
-const appFor = (text: string) => createApp({ callModel: fakeModel({ ok: true, text, usage }) });
+const appFor = (text: string) => createApp({ callModel: fakeModel(reply(text)) });
 
 for (const [name, text] of [
   ["```json fence", "```json\n" + fixtureText + "\n```"],

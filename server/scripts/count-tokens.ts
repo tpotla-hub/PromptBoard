@@ -17,7 +17,7 @@ if (!process.env.ANTHROPIC_API_KEY) {
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const prompt = "Dark analytics dashboard for an e-commerce store with revenue, orders, and a top-products table";
-const body = requestBody(prompt);
+const body = requestBody([{ role: "user", content: prompt }]);
 
 const { input_tokens } = await client.messages.countTokens({
   model: body.model,

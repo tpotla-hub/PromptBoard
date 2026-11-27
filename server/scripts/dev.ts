@@ -22,11 +22,20 @@ const env: Env = {
 };
 
 // Every real LLM call from the plugin is logged to the spend ledger (npm run spend).
-const loggedCallModel: CallModel = async (prompt, callEnv) => {
-  const result = await callModel(prompt, callEnv);
+// A retry's conversation is [prompt, reply, feedback, …], so attempt n has 2n − 1 messages.
+const loggedCallModel: CallModel = async (messages, callEnv) => {
+  const prompt = typeof messages[0]?.content === "string" ? messages[0].content : "";
+  const attempt = (messages.length + 1) / 2;
+  const result = await callModel(messages, callEnv);
   if (result.usage) {
-    recordSpend("dev-server", prompt, result.usage);
-    console.log(`  LLM call: ${usd(result.usage.costUsd ?? 0)} (${(result.usage.ms / 1000).toFixed(1)} s) · total ${usd(totalSpend())} of ${usd(BUDGET_USD)}`);
+    recordSpend("dev-server", prompt, result.usage, attempt);
+    console.log(
+      `  LLM call (attempt ${attempt}): ${usd(result.usage.costUsd ?? 0)} (${(result.usage.ms / 1000).toFixed(1)} s) · total ${usd(totalSpend())} of ${usd(BUDGET_USD)}`,
+    );
+  }
+  if (attempt > 1) {
+    const feedback = messages[messages.length - 1]?.content;
+    if (typeof feedback === "string") console.log(`    retried with:\n${feedback.split("\n").map((l) => `      ${l}`).join("\n")}`);
   }
   return result;
 };

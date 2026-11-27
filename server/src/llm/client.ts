@@ -31,28 +31,32 @@ export interface CallUsage {
   ms: number;
 }
 
+/** One turn of the generation conversation (the SDK's type, so replayed turns keep any thinking blocks). */
+export type ModelMessage = Anthropic.MessageParam;
+
 export type ModelResult =
-  | { ok: true; text: string; usage: CallUsage }
+  /** `assistant` is the reply exactly as returned, to send back unchanged on a retry. */
+  | { ok: true; text: string; assistant: ModelMessage; usage: CallUsage }
   | { ok: false; reason: "refused" | "max_tokens" | "no_api_key" | "api_error"; message: string; usage?: CallUsage };
 
 /** Signature routes depend on, so tests can pass a fake model (no network, no cost). */
-export type CallModel = (prompt: string, env: Env) => Promise<ModelResult>;
+export type CallModel = (messages: ModelMessage[], env: Env) => Promise<ModelResult>;
 
 /**
  * Request body shared by the real call and the free token count, so they can't differ.
  * No output_config.format: structured outputs rejected our schema ("compiled grammar
  * is too large"), so the schema is described in the system prompt and Zod checks it.
  */
-export function requestBody(prompt: string) {
+export function requestBody(messages: ModelMessage[]) {
   return {
     model: MODEL,
     system: [{ type: "text" as const, text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" as const } }],
-    messages: [{ role: "user" as const, content: prompt }],
+    messages,
     output_config: { effort: "low" as const },
   };
 }
 
-export const callModel: CallModel = async (prompt, env) => {
+export const callModel: CallModel = async (messages, env) => {
   if (!env.ANTHROPIC_API_KEY) {
     return { ok: false, reason: "no_api_key", message: "The server has no ANTHROPIC_API_KEY configured." };
   }
@@ -61,7 +65,7 @@ export const callModel: CallModel = async (prompt, env) => {
 
   let response: Anthropic.Message;
   try {
-    response = await client.messages.create({ ...requestBody(prompt), max_tokens: MAX_TOKENS });
+    response = await client.messages.create({ ...requestBody(messages), max_tokens: MAX_TOKENS });
   } catch (error) {
     return { ok: false, reason: "api_error", message: describeApiError(error) };
   }
@@ -74,7 +78,7 @@ export const callModel: CallModel = async (prompt, env) => {
     return { ok: false, reason: "max_tokens", message: `The output was cut off at ${MAX_TOKENS} tokens.`, usage };
   }
   const text = response.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
-  return { ok: true, text, usage };
+  return { ok: true, text, assistant: { role: "assistant", content: response.content }, usage };
 };
 
 /** Readable, key-free description of an SDK error (most specific first). */

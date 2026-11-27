@@ -16,10 +16,12 @@ export interface SpendEntry extends CallUsage {
   /** Where the call came from, e.g. "dev-server" or "smoke". */
   source: string;
   prompt: string;
+  /** 1 for the first try, 2+ for retries with Zod feedback. */
+  attempt?: number;
 }
 
-export function recordSpend(source: string, prompt: string, usage: CallUsage): void {
-  const entry: SpendEntry = { time: new Date().toISOString(), source, prompt: prompt.slice(0, 80), ...usage };
+export function recordSpend(source: string, prompt: string, usage: CallUsage, attempt?: number): void {
+  const entry: SpendEntry = { time: new Date().toISOString(), source, prompt: prompt.slice(0, 80), ...(attempt && { attempt }), ...usage };
   appendFileSync(LOG, JSON.stringify(entry) + "\n");
 }
 
@@ -41,7 +43,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const e of entries) {
     console.log(
       `  ${e.time.slice(0, 19).replace("T", " ")}  ${e.source.padEnd(10)} ${usd(e.costUsd ?? 0).padStart(8)}  ` +
-        `in ${e.inputTokens} + cache w ${e.cacheWriteTokens} / r ${e.cacheReadTokens}, out ${e.outputTokens} (thinking ${e.thinkingTokens})  "${e.prompt}"`,
+        `in ${e.inputTokens} + cache w ${e.cacheWriteTokens} / r ${e.cacheReadTokens}, out ${e.outputTokens} (thinking ${e.thinkingTokens})` +
+        `${e.attempt && e.attempt > 1 ? ` [retry ${e.attempt}]` : ""}  "${e.prompt}"`,
     );
   }
   const total = totalSpend();

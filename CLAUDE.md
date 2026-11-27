@@ -103,17 +103,24 @@ server/   Backend (Hono on Cloudflare Workers) that calls the LLM; holds the API
                         body limit, JSON 404/500; routes /api/health, /api/generate
   src/routes/generate.ts  request checks (GenerateRequestSchema) → dashboard; the
                         caller's theme/accent override the AI's; output re-validated
-  src/generate.ts       generateDashboard(prompt, env, callModel): model call → strip a
-                        ```json fence → JSON.parse → normalizeModelOutput → DashboardSchema;
-                        never repairs output (4.4: single attempt)
-  src/llm/client.ts     callModel(): the only LLM call (Sonnet 5.5, no output_config.format,
-                        effort "low", cached system prompt); returns text or a typed
-                        failure (refused / max_tokens / no_api_key / api_error) + usage
+  src/generate.ts       generateDashboard(prompt, env, callModel): up to MAX_ATTEMPTS calls;
+                        each reply: strip a ```json fence → JSON.parse → normalizeModelOutput
+                        → DashboardSchema. Parse/Zod failures retry by continuing the
+                        conversation (the model's exact reply + feedback); refused,
+                        api_error and max_tokens don't retry; no new attempt after
+                        RETRY_DEADLINE_MS (45 s). Never repairs output. Result lists each
+                        failed attempt's issues and feedback
+  src/llm/client.ts     callModel(messages, env): the only LLM call (Sonnet 5.5, no
+                        output_config.format, effort "low", cached system prompt); returns
+                        text + the assistant turn to replay, or a typed failure
+                        (refused / max_tokens / no_api_key / api_error) + usage
+  src/llm/feedback.ts   the retry message: Zod issues as "- path: message" (max 20, then
+                        "…and N more"), or the not-a-JSON-object message
   src/llm/prompt.ts     SYSTEM_PROMPT, limits interpolated from tokens.ts; user's explicit
                         layout choices first, default layout only for the rest; ends
                         with schemaDescription() + an example in the model's shape
-  src/config.ts         MODEL, MAX_ATTEMPTS, body limit, Env (ANTHROPIC_API_KEY,
-                        GENERATION_ENABLED, ALLOWED_ORIGINS)
+  src/config.ts         MODEL, MAX_ATTEMPTS, RETRY_DEADLINE_MS, MAX_FEEDBACK_ISSUES, body
+                        limit, Env (ANTHROPIC_API_KEY, GENERATION_ENABLED, ALLOWED_ORIGINS)
   src/errors.ts         sendError(): every non-200 is an ApiError { error, message, issues? }
   src/worker.ts         Cloudflare Workers entry
   .dev.vars.example     local env template (copy to .dev.vars, gitignored)
@@ -128,8 +135,10 @@ server/   Backend (Hono on Cloudflare Workers) that calls the LLM; holds the API
                         (the prompt's example); both driven by DashboardSchema's JSON Schema
   scripts/              dev.ts (local Node server, :8787; logs LLM spend), test-api.ts
                         (in-process, fake model, free), print-json-schema.ts,
-                        count-tokens.ts (free input-size check), smoke.ts (REAL calls,
-                        asks first, budget guard), spend.ts (ledger in .spend-log.jsonl)
+                        count-tokens.ts (free input-size check), smoke.ts (REAL calls through
+                        the retry loop, asks first, budget guard; --forced-retry: canned
+                        broken attempt 1, real attempt 2), spend.ts (ledger in
+                        .spend-log.jsonl, attempt number per call)
 shared/   @promptboard/shared, used by plugin AND server. Exports TS source directly
           (no build step).
   src/tokens.ts         design tokens + all limits (list lengths, text lengths)
@@ -291,7 +300,13 @@ verified in Figma (2 real prompts rendered and followed the user's choices). Str
 outputs dropped after the "compiled grammar is too large" 400 (see Phase 4 decisions);
 now schema-in-prompt + normalize + Zod. Smoke test: 4/4 valid on the first attempt
 (incl. teal accent, 6-plan donut, pie → donut, full-width bar on top, requested order),
-~$0.012–0.027 per call, 6–9 s; Phase 4 spend so far $0.07 of $5. Next: 4.5 (retry loop).
+~$0.012–0.027 per call, 6–9 s.
+4.5 (retry loop: continue the conversation with Zod feedback, max 3 attempts, no retry on
+refused / api_error / max_tokens, 45 s deadline for a new attempt) done, verified in Figma
+(real dashboard rendered; server log shows the attempts). Forced retry (canned reply with a 61-char title and spans
+1/2 + 1/3): attempt 2 fixed both and changed nothing else ($0.03). Smoke --layout: 4/4 on
+the first attempt, 4/4 final ($0.06). Phase 4 spend so far $0.19 of $5. Next: 4.6 (end to
+end in Figma: UI shows the attempt count and readable 422 issues).
 
 Edge-case fixture: "Test cases (dark)" (`shared/examples/test-cases.json`, replaced
 `donut-cases.json`) covers donut, table and activity list states.
@@ -328,7 +343,8 @@ npm run schema:json # print + check the prompt's schema description (-- --json a
 npm run dev:server  # local backend on http://localhost:8787 (restarts on save)
 npm run test:api    # API tests in-process (fake model: no network, no LLM, free)
 npm run count-tokens # free: input tokens of one generation request (needs the key)
-npm run smoke       # REAL LLM calls (costs money; asks first; -- --layout adds prompt 4)
+npm run smoke       # REAL LLM calls (costs money; asks first; -- --layout adds prompt 4;
+                    #   -- --forced-retry: one canned broken reply, real fix attempt)
 npm run spend       # LLM spend so far vs the $5 Phase 4 budget
 ```
 
