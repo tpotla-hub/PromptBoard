@@ -86,9 +86,33 @@ export function append<T extends SceneNode & AutoLayoutChildrenMixin & LayoutMix
   parent.appendChild(child);
   if (sizing.h) child.layoutSizingHorizontal = sizing.h;
   if (sizing.v) child.layoutSizingVertical = sizing.v;
-  // Text that fills its width must wrap (grow in height) instead of growing sideways.
-  if (child.type === "TEXT" && sizing.h === "FILL") child.textAutoResize = "HEIGHT";
+  if (child.type === "TEXT" && sizing.h === "FILL") {
+    // Text that fills its width must wrap (grow in height) instead of growing
+    // sideways; with maxLines it truncates once its width is fixed.
+    const lines = pendingMaxLines.get(child);
+    if (lines !== undefined) truncate(child, lines);
+    else child.textAutoResize = "HEIGHT";
+  }
   return child;
+}
+
+/**
+ * maxLines asked for in text(), applied by append() once the width is fixed.
+ * Setting it while the node still auto-sizes its width (WIDTH_AND_HEIGHT)
+ * doesn't stick: table text wrapped onto 2–3 lines despite maxLines: 1.
+ */
+const pendingMaxLines = new WeakMap<TextNode, number>();
+
+/**
+ * Truncate with "…" after `lines` lines. Call only once the node's width is
+ * fixed (FILL or resized), and in this order: auto height, then truncation,
+ * then the line limit.
+ */
+export function truncate(node: TextNode, lines: number): TextNode {
+  node.textAutoResize = "HEIGHT";
+  node.textTruncation = "ENDING";
+  node.maxLines = lines;
+  return node;
 }
 
 export interface TextOptions {
@@ -99,7 +123,10 @@ export interface TextOptions {
   /** Override the style's weight (e.g. a Medium badge in `small`). */
   weight?: FontWeight;
   align?: "LEFT" | "CENTER" | "RIGHT";
-  /** Truncate with "…" after this many lines (needs a fixed or fill width). */
+  /**
+   * Truncate with "…" after this many lines. Applied when the node is appended
+   * with `{ h: "FILL" }`; for a fixed width, call `truncate()` after resizing.
+   */
   maxLines?: number;
 }
 
@@ -115,10 +142,7 @@ export function text(o: TextOptions): TextNode {
   t.letterSpacing = { unit: "PERCENT", value: style.letterSpacing };
   t.fills = o.fills;
   t.textAlignHorizontal = o.align ?? "LEFT";
-  if (o.maxLines !== undefined) {
-    t.textTruncation = "ENDING";
-    t.maxLines = o.maxLines;
-  }
+  if (o.maxLines !== undefined) pendingMaxLines.set(t, o.maxLines);
   return t;
 }
 

@@ -139,7 +139,12 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 - Tone badges (KPI trend, table status) use `badge()` from badge.ts.
 - Tables are row by row; non-first columns are fixed-width units and the first column
   FILLs (Figma has no flex weights).
-- Long text in fixed-width slots uses `maxLines` (truncates with "…").
+- Long text in fixed-width slots truncates with "…": pass `maxLines` to `text()` and append
+  with `{ h: "FILL" }`, or call `truncate(node, lines)` after resizing to a fixed width.
+  The line limit must be set *after* the width is fixed (auto height → truncation →
+  maxLines); set earlier, it didn't stick and table text wrapped onto 2–3 lines.
+- Badges with `maxWidth` truncate their last text part; never clip text with `clipsContent`
+  (clipping showed the middle of the text: "attent").
 - Import Zod as `import * as z from "zod"` (not `{ z }`), so esbuild can drop Zod's
   unused locales: this keeps the plugin bundle ~250 KB instead of ~850 KB.
 - The plugin sets `z.config({ jitless: true })` because Figma's sandbox may block eval.
@@ -185,8 +190,8 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 **Current status:** monorepo skeleton set up; the plugin shows a "PromptBoard" window.
 Phases 1 (design spec + tokens) and 2 (schema + examples) done. Phase 3 in progress:
 step 1 (example picker, validation, page shell, sidebar, top bar, KPI card) and
-step 2 (line + bar charts, shared chart helper) and step 3 (donut chart) done; step 4
-(data table) built, awaiting Figma test. Activity list is still a placeholder. Next: the remaining components, one per step.
+step 2 (line + bar charts, shared chart helper), step 3 (donut chart) and step 4 (data
+table) done. Activity list is still a placeholder. Next: step 5 (activity list).
 
 Edge-case fixture: "Test cases (dark)" (`shared/examples/test-cases.json`, replaced
 `donut-cases.json`) covers donut and table states.
@@ -194,16 +199,11 @@ Edge-case fixture: "Test cases (dark)" (`shared/examples/test-cases.json`, repla
 Fixed and verified in Figma: chart X-axis labels (were ~643× too wide, only "Jan"
 visible) via top-down `chartBody` and no SCALE on text; line and bar charts.
 
-Data table (step 4) is implemented: `components/dataTable.ts` (+ `badge.ts`, `viewAllLink()`
-and `emptyState()` in `card.ts`, registered in `components/index.ts`). It renders in Figma
-(viewAll link and empty state with header kept both show), but step 4 is not done:
-
-Open issues:
-- **Table text wraps instead of truncating** ("Five columns, narrow" case): header
-  "Billing region"/"Monthly revenue", cell "Europe, Middle East" and "$128,400" wrap onto
-  2–3 lines and overflow the 36/48 px rows, although `text()` sets `maxLines: 1`.
-- **Clipped status badge shows the middle of the text** ("Needs attention" → "attent")
-  instead of the start.
+Data table (step 4, verified in Figma): `components/dataTable.ts` (+ `badge.ts`,
+`viewAllLink()` and `emptyState()` in `card.ts`). viewAll link and empty state (header
+kept) work. Fixed and verified: text wrapped instead of truncating (`maxLines` was set
+before the width was fixed; now `truncate()`), and the clipped status badge showed the
+middle of its text ("attent"; now truncates to "Needs atte…").
 
 Donut decisions (built and verified in Figma, dark and light):
 - **Per-theme ramp:** `accentOpacity.donutRamp.light` `[1, 0.7, 0.45, 0.25]`, `.dark`

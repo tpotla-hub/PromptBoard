@@ -12,7 +12,7 @@
 // them is positioned by data values. Everything around them is auto-layout.
 
 import { borderWidth, card, components, typography } from "@promptboard/shared";
-import { append, frame, plainFrame, text } from "../layout";
+import { append, frame, plainFrame, text, truncate } from "../layout";
 import type { RenderContext } from "../theme";
 import { formatValue, valueToY, type AxisScale } from "./scale";
 
@@ -76,11 +76,10 @@ function xAxis(ctx: RenderContext, width: number, labels: XLabel[]): FrameNode {
       style: "small",
       fills: ctx.paint("textMuted"),
       align: l.align,
-      maxLines: 1,
     });
     axis.appendChild(label);
     label.resize(l.slot, labelHeight);
-    label.textAutoResize = "HEIGHT"; // fixed width, truncates instead of growing
+    truncate(label, 1); // fixed width, so one line with "…" instead of growing
     label.x = l.align === "LEFT" ? l.x : l.align === "RIGHT" ? l.x - l.slot : l.x - l.slot / 2;
     label.y = 0;
     // Fixed width, placed by x. Not SCALE: Figma once resized this frame from
