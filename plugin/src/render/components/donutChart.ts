@@ -33,9 +33,9 @@ export function renderDonutChart(ctx: RenderContext, chart: DonutChartComponent,
   return root;
 }
 
-/** Accent ramp (100%, 70%, 45%, 25%) by rank; "Other" is muted. */
+/** Accent ramp by rank, per theme (tokens.ts `donutRamp`); "Other" is muted. */
 function sliceColor(ctx: RenderContext, slice: Slice, index: number): SolidPaint[] {
-  return slice.isOther ? ctx.paint("textMuted") : ctx.paint("accent", accentOpacity.donutRamp[index]);
+  return slice.isOther ? ctx.paint("textMuted") : ctx.paint("accent", accentOpacity.donutRamp[ctx.theme][index]);
 }
 
 /**
@@ -94,7 +94,11 @@ function legend(ctx: RenderContext, slices: Slice[], colors: SolidPaint[][]): Fr
     );
     append(row, legendDot(colors[i], d.legendDotSize));
     append(row, text({ name: "Label", content: slice.label, style: "label", fills: ctx.paint("text"), maxLines: 1 }), { h: "FILL" });
-    append(row, text({ name: "Value", content: slice.displayValue ?? formatValue(slice.value), style: "body", fills: ctx.paint("text") }));
+    // "Other" shows only its percentage: its value is a sum the renderer can't
+    // format (it doesn't know the unit), so "2,000" would sit next to "$3k".
+    if (!slice.isOther) {
+      append(row, text({ name: "Value", content: slice.displayValue ?? formatValue(slice.value), style: "body", fills: ctx.paint("text") }));
+    }
 
     const pct = append(row, text({ name: "Percent", content: `${pcts[i]}%`, style: "small", fills: ctx.paint("textMuted"), align: "RIGHT" }));
     pct.resize(d.legendPercentWidth, typography.small.lineHeight);

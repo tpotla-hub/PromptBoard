@@ -116,7 +116,8 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 - **Validate before drawing.** code.ts runs `DashboardSchema.safeParse`; on failure it
   shows errors (figma.notify + UI) and draws nothing. The renderer only takes `Dashboard`.
 - **No hard-coded design values.** Every colour, size, gap, radius and font comes from
-  `tokens.ts`; colours via `ctx.paint("tokenName", opacity?)`.
+  `tokens.ts`; colours via `ctx.paint("tokenName", opacity?)`. Tokens that differ by
+  theme are keyed `{ light, dark }` and read with `ctx.theme`.
 - **Everything is auto-layout** with readable layer names ("KPI card / Revenue",
   "Nav item / Overview (active)"). Use `frame()` / `text()` / `append()` from layout.ts;
   FILL sizing is set in `append()` because it needs the parent.
@@ -187,8 +188,28 @@ step 1 (example picker, validation, page shell, sidebar, top bar, KPI card) and
 step 2 (line + bar charts, shared chart helper) and step 3 (donut chart) done; step 4
 (data table) built, awaiting Figma test. Activity list is still a placeholder. Next: the remaining components, one per step.
 
+Edge-case fixture: "Test cases (dark)" (`shared/examples/test-cases.json`, replaced
+`donut-cases.json`) covers donut and table states.
+
 Fixed and verified in Figma: chart X-axis labels (were ~643× too wide, only "Jan"
 visible) via top-down `chartBody` and no SCALE on text; line and bar charts.
+
+Data table (step 4) is implemented: `components/dataTable.ts` (+ `badge.ts`, `viewAllLink()`
+and `emptyState()` in `card.ts`, registered in `components/index.ts`). It renders in Figma
+(viewAll link and empty state with header kept both show), but step 4 is not done:
+
+Open issues:
+- **Table text wraps instead of truncating** ("Five columns, narrow" case): header
+  "Billing region"/"Monthly revenue", cell "Europe, Middle East" and "$128,400" wrap onto
+  2–3 lines and overflow the 36/48 px rows, although `text()` sets `maxLines: 1`.
+- **Clipped status badge shows the middle of the text** ("Needs attention" → "attent")
+  instead of the start.
+
+Donut decisions (built and verified in Figma, dark and light):
+- **Per-theme ramp:** `accentOpacity.donutRamp.light` `[1, 0.7, 0.45, 0.25]`, `.dark`
+  `[1, 0.75, 0.55, 0.4]` (25% nearly vanished on dark). Picked via `ctx.theme`.
+- **"Other" legend row shows only the percentage**, no value (the renderer can't format
+  a summed value without the unit). No schema change.
 
 ## Commands (run from the repo root)
 

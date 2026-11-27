@@ -1,9 +1,11 @@
-import { colors, type ColorTokens, type Dashboard } from "@promptboard/shared";
+import { colors, type ColorTokens, type Dashboard, type ThemeName } from "@promptboard/shared";
 
 export type ColorName = keyof ColorTokens;
 
 /** Everything components need to know about the current theme. */
 export interface RenderContext {
+  /** Current theme, for the few tokens that differ by theme (e.g. the donut ramp). */
+  theme: ThemeName;
   /** Theme colours with the user's accent applied. */
   colors: Record<ColorName, string>;
   /** Solid fill for a colour token, optionally at an opacity (0–1). */
@@ -13,6 +15,7 @@ export interface RenderContext {
 export function createContext(dashboard: Dashboard): RenderContext {
   const resolved = { ...colors[dashboard.theme], accent: dashboard.accent };
   return {
+    theme: dashboard.theme,
     colors: resolved,
     paint: (name, opacity = 1) => [{ type: "SOLID", color: hexToRgb(resolved[name]), opacity }],
   };

@@ -130,9 +130,15 @@ export const colors = {
 export const accentOpacity = {
   /** Tinted backgrounds: active nav item, avatar fills. */
   subtle: 0.12,
-  /** Donut segments in order. A 5th+ segment ("Other") uses `textMuted`. */
-  donutRamp: [1, 0.7, 0.45, 0.25],
-} as const;
+  /**
+   * Donut segments in order, per theme. A 5th+ segment ("Other") uses `textMuted`.
+   * Dark is higher at the bottom: 25% accent nearly vanishes on the dark surface.
+   */
+  donutRamp: {
+    light: [1, 0.7, 0.45, 0.25],
+    dark: [1, 0.75, 0.55, 0.4],
+  },
+} as const satisfies { subtle: number; donutRamp: Record<ThemeName, readonly number[]> };
 
 /** Opacity for subtle positive/negative backgrounds (trend and status badges). */
 export const statusBadgeOpacity = 0.12;

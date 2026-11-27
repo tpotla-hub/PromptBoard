@@ -111,7 +111,7 @@ opacity, so any accent works in both themes without extra values:
 | Derived use | Value |
 |---|---|
 | Tinted background (active nav item, avatar) | accent at **12%** opacity |
-| Donut segments, in order | accent at **100%, 70%, 45%, 25%**; a 5th "Other" segment uses `textMuted` |
+| Donut segments, in order | Light: accent at **100%, 70%, 45%, 25%**. Dark: **100%, 75%, 55%, 40%** (25% nearly vanishes on the dark `surface`). A 5th "Other" segment uses `textMuted` |
 | Trend and status badge backgrounds | `positive` / `negative` at **12%** opacity |
 
 ---
@@ -442,7 +442,7 @@ No area fill, point markers or gradients.
 │    ╭───╮      ● Online    $24k  50%  │
 │   │ $48k│     ● Retail    $14k  29%  │
 │    ╰───╯      ● Wholesale  $7k  15%  │
-│               ● Other      $3k   6%  │
+│               ● Other            6%  │
 └──────────────────────────────────────┘
 ```
 
@@ -450,7 +450,7 @@ No area fill, point markers or gradients.
 |---|---|---|
 | Card | Card base | — |
 | Body | Horizontal, gap **32**, centred vertically. If the card is too narrow (< 400), switches to vertical | — |
-| Ring | Fixed **160×160**, **24** thick; segments clockwise from 12 o'clock. Each segment is a Figma arc (ellipse with `arcData`, inner radius 0.7) so it can be selected and recoloured; a 0 value draws no arc but stays in the legend | Accent ramp: 100%, 70%, 45%, 25%; "Other" uses `textMuted` |
+| Ring | Fixed **160×160**, **24** thick; segments clockwise from 12 o'clock. Each segment is a Figma arc (ellipse with `arcData`, inner radius 0.7) so it can be selected and recoloured; a 0 value draws no arc but stays in the legend | Accent ramp by theme (§2.4): light 100/70/45/25%, dark 100/75/55/40%; "Other" uses `textMuted` |
 | Centre | Centred in the ring | Total (`sectionTitle`, `text`); optional label below (`small`, `textMuted`) |
 | Legend | Vertical, fill width, gap **12** | — |
 | Legend row | Horizontal, gap **8**: dot, label (fill, truncated with "…"), value, percentage (fixed **32** wide, so the columns line up) | 8px dot (segment colour); label `label` `text`; value `body` `text`; % `small` `textMuted`, right-aligned |
@@ -469,8 +469,9 @@ crowds a 112px hole.
 
 **States:**
 - **2–4 segments:** shown as given, sorted largest first.
-- **5–6 segments:** the largest 4 are shown, and the rest are summed into "Other"
-  (its legend value is the raw sum).
+- **5–6 segments:** the largest 4 are shown, and the rest are summed into "Other".
+  Its legend row shows only the percentage (no value): the sum can't be
+  formatted by the renderer, which doesn't know the currency or unit.
 - **Empty, or all values 0:** empty state.
 
 ### 5.7 Data table

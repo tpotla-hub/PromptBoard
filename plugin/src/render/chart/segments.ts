@@ -12,7 +12,8 @@ export interface Slice {
 
 /**
  * Largest first. Beyond `maxNamed`, the remaining segments are summed into
- * one "Other" slice (its legend shows the raw sum, DESIGN_SPEC.md §5.6).
+ * one "Other" slice. Its value (the sum) sizes the arc and percentage; the
+ * legend shows only the percentage (DESIGN_SPEC.md §5.6).
  */
 export function groupSegments(
   segments: { label: string; value: number; displayValue?: string }[],
