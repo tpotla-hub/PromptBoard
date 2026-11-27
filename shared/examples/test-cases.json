@@ -377,6 +377,135 @@
           ]
         }
       ]
+    },
+    {
+      "components": [
+        {
+          "type": "activityList",
+          "span": "1/3",
+          "title": "Six items + View all (max)",
+          "viewAll": true,
+          "items": [
+            {
+              "actor": "Jane Doe",
+              "action": "placed order #1042",
+              "time": "2 min ago"
+            },
+            {
+              "actor": "Mike Kim",
+              "action": "refunded order #1038",
+              "time": "14 min ago"
+            },
+            {
+              "actor": "Ana Ruiz",
+              "action": "invited 3 teammates",
+              "time": "1 h ago"
+            },
+            {
+              "actor": "Tom Hale",
+              "action": "changed plan to Pro",
+              "time": "3 h ago"
+            },
+            {
+              "actor": "Lea Park",
+              "action": "added a payment method",
+              "time": "Yesterday"
+            },
+            {
+              "actor": "Sam Ode",
+              "action": "closed ticket #881",
+              "time": "2 days ago"
+            }
+          ]
+        },
+        {
+          "type": "activityList",
+          "span": "1/3",
+          "title": "Long text (truncation)",
+          "items": [
+            {
+              "actor": "Alexandra Montgomery-Fitzgeralds",
+              "action": "exported the full quarterly revenue report for every region and sales channel in",
+              "time": "Yesterday, 23:59"
+            },
+            {
+              "actor": "Bo",
+              "action": "exported the full quarterly revenue report for every region and sales channel in",
+              "time": "5 min ago"
+            },
+            {
+              "actor": "Alexandra Montgomery-Fitzgeralds",
+              "action": "signed in",
+              "time": "1 h ago"
+            }
+          ]
+        },
+        {
+          "type": "activityList",
+          "span": "1/3",
+          "title": "Empty list with View all",
+          "viewAll": true,
+          "items": []
+        }
+      ]
+    },
+    {
+      "components": [
+        {
+          "type": "activityList",
+          "span": "1/4",
+          "title": "Narrow (1/4)",
+          "items": [
+            {
+              "actor": "Jane Doe",
+              "action": "upgraded Acme Corp to the Enterprise plan",
+              "time": "2 min ago"
+            },
+            {
+              "actor": "Mike Kim",
+              "action": "refunded order #1038",
+              "time": "1 h ago"
+            },
+            {
+              "actor": "Priya Nair",
+              "action": "left a comment on Q3 forecast",
+              "time": "Yesterday, 09:15"
+            }
+          ]
+        },
+        {
+          "type": "activityList",
+          "span": "3/4",
+          "title": "Initials edge cases",
+          "items": [
+            {
+              "actor": "Stripe",
+              "action": "sent a payout of $4,210 (one word → S)",
+              "time": "2 min ago"
+            },
+            {
+              "actor": "Mary-Jane O'Neil",
+              "action": "joined the workspace (hyphen + apostrophe → MO)",
+              "time": "10 min ago"
+            },
+            {
+              "actor": "ACME support team",
+              "action": "replied to ticket #77 (three words → AS)",
+              "time": "1 h ago"
+            },
+            {
+              "actor": "#ops-bot",
+              "action": "restarted the billing worker (symbol first → O)",
+              "time": "3 h ago"
+            },
+            {
+              "actor": "123 456",
+              "action": "ran a scheduled job (no letters → ?)",
+              "time": "Yesterday"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

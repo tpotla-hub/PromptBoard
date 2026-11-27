@@ -19,14 +19,20 @@ export function icon(ctx: RenderContext, name: string | undefined, active = fals
   });
 }
 
-/** Up to two initials from a name: "Jane Doe" → "JD". */
+/**
+ * Up to two initials from a name, using the first letter of each word and
+ * skipping non-letters: "Jane Doe" → "JD", "#ops-bot" → "O",
+ * "Mary-Jane O'Neil" → "MO". No letters at all → "?".
+ */
 export function initials(name: string): string {
-  return name
+  const letters = name
     .split(/\s+/)
-    .filter(Boolean)
+    .map((word) => word.match(/\p{L}/u)?.[0])
+    .filter((letter): letter is string => letter !== undefined)
     .slice(0, 2)
-    .map((word) => word[0].toUpperCase())
+    .map((letter) => letter.toUpperCase())
     .join("");
+  return letters || "?";
 }
 
 /** Round avatar with initials on a 12% accent tint. */

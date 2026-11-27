@@ -39,6 +39,8 @@ and the plugin renders it with prebuilt components and auto-layout.
 - **Out of v1:** website pages (planned for v2, see below), mobile screens,
   arbitrary/custom components, importing the user's design system, real data sources,
   accounts/payments/history.
+- **Possible later variants** (not v1): activity list items with a tone (e.g. a red
+  marker for "refunded") or an icon instead of the initials avatar.
 
 Keep the scope narrow. Don't add out-of-scope features without asking.
 
@@ -87,7 +89,8 @@ plugin/   Figma plugin. manifest.json → dist/code.js, dist/ui.html; bundled by
                         "Other" grouping, percentages, arc angles), axes.ts (plot,
                         gridlines, axis labels, legend markers)
   src/render/components/  one file per component + index.ts registry (type → renderer;
-                        unbuilt types get placeholderCard.ts)
+                        the map must cover every type, so a missing renderer is a
+                        type error)
 server/   Backend that calls the LLM; holds the API key (empty until Phase 4)
 shared/   @promptboard/shared, used by plugin AND server. Exports TS source directly
           (no build step).
@@ -139,6 +142,8 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 - Tone badges (KPI trend, table status) use `badge()` from badge.ts.
 - Tables are row by row; non-first columns are fixed-width units and the first column
   FILLs (Figma has no flex weights).
+- Mixed weight/colour in one paragraph (activity "**actor** action") uses `richText()`
+  from layout.ts: one text node with runs, so it wraps and truncates as a whole.
 - Long text in fixed-width slots truncates with "…": pass `maxLines` to `text()` and append
   with `{ h: "FILL" }`, or call `truncate(node, lines)` after resizing to a fixed width.
   The line limit must be set *after* the width is fixed (auto height → truncation →
@@ -188,13 +193,14 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 6. Package for the portfolio: README, demo GIF, case study, maybe Figma Community.
 
 **Current status:** monorepo skeleton set up; the plugin shows a "PromptBoard" window.
-Phases 1 (design spec + tokens) and 2 (schema + examples) done. Phase 3 in progress:
+Phases 1 (design spec + tokens), 2 (schema + examples) and 3 (renderer) done. Phase 3:
 step 1 (example picker, validation, page shell, sidebar, top bar, KPI card) and
 step 2 (line + bar charts, shared chart helper), step 3 (donut chart) and step 4 (data
-table) done. Activity list is still a placeholder. Next: step 5 (activity list).
+table) and step 5 (activity list) done, all verified in Figma. All six component types
+have renderers (placeholderCard.ts deleted). Next: Phase 4 (backend + LLM).
 
 Edge-case fixture: "Test cases (dark)" (`shared/examples/test-cases.json`, replaced
-`donut-cases.json`) covers donut and table states.
+`donut-cases.json`) covers donut, table and activity list states.
 
 Fixed and verified in Figma: chart X-axis labels (were ~643× too wide, only "Jan"
 visible) via top-down `chartBody` and no SCALE on text; line and bar charts.
@@ -204,6 +210,11 @@ Data table (step 4, verified in Figma): `components/dataTable.ts` (+ `badge.ts`,
 kept) work. Fixed and verified: text wrapped instead of truncating (`maxLines` was set
 before the width was fixed; now `truncate()`), and the clipped status badge showed the
 middle of its text ("attent"; now truncates to "Needs atte…").
+
+Activity list (step 5, verified in Figma): `components/activityList.ts`. Line 1 is one `richText()` node
+(actor Medium + action muted, max 2 lines, so the action is what's cut); time is 1 line.
+`initials()` (parts.ts) now skips non-letters ("#ops-bot" → "O", no letters → "?"); this
+also affects the sidebar and top-bar avatars.
 
 Donut decisions (built and verified in Figma, dark and light):
 - **Per-theme ramp:** `accentOpacity.donutRamp.light` `[1, 0.7, 0.45, 0.25]`, `.dark`

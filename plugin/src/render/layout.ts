@@ -146,6 +146,33 @@ export function text(o: TextOptions): TextNode {
   return t;
 }
 
+export interface TextRun {
+  content: string;
+  fills: Paint[];
+  /** Override the style's weight for this run. */
+  weight?: FontWeight;
+}
+
+/**
+ * One text layer made of runs with their own weight and colour, e.g.
+ * "**Jane Doe** placed order #1042". One node (not one per run) so the runs
+ * wrap together as a paragraph and `maxLines` truncates them as a whole.
+ */
+export function richText(o: Omit<TextOptions, "content" | "fills" | "weight"> & { runs: TextRun[] }): TextNode {
+  const t = text({ ...o, content: o.runs.map((r) => r.content).join(""), fills: o.runs[0].fills });
+  const base = typography[o.style].fontWeight;
+  let start = 0;
+  for (const run of o.runs) {
+    const end = start + run.content.length;
+    if (end > start) {
+      t.setRangeFontName(start, end, fontName(run.weight ?? base));
+      t.setRangeFills(start, end, run.fills);
+    }
+    start = end;
+  }
+  return t;
+}
+
 /**
  * A frame WITHOUT auto-layout, for content positioned by data values (chart
  * plots and axis labels). Children are placed with x/y and use constraints so

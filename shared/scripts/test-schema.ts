@@ -119,6 +119,15 @@ const brokenCases: { name: string; make: () => unknown }[] = [
       return d;
     },
   },
+  {
+    name: "Activity list with 7 items",
+    make: () => {
+      const d = base();
+      const list = d.rows[1].components[1]; // "Recent activity"
+      list.items = Array.from({ length: 7 }, (_, i) => ({ actor: `User ${i + 1}`, action: "signed in", time: `${i + 1} min ago` }));
+      return d;
+    },
+  },
 ];
 
 // Files in examples/invalid/ are broken on purpose (used to test error

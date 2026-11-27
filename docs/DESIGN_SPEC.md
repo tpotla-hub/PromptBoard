@@ -531,14 +531,27 @@ cells.
 | List | Vertical, fill width, gap **16** | — |
 | Item | Horizontal, fill width, gap **12**, top-aligned | — |
 | Avatar | 32×32, radius `full`, initials centred | `accent` 12% fill, initials `small` Medium `accent` |
-| Text block | Vertical, fill width, gap **4** | Line 1: actor (`body` Medium 500, `text`) + action (`body`, `textMuted`), max **2 lines**, truncated with "…"; Line 2: time (`small`, `textMuted`) |
+| Text block | Vertical, fill width, gap **4** | Line 1: actor (`body` Medium 500, `text`) + action (`body`, `textMuted`), max **2 lines**, truncated with "…"; Line 2: time (`small`, `textMuted`), **1 line**, truncated with "…" |
 
-**Data:** `title`, `items[{ actor, action, time }]` (0–6 items, e.g. `{ actor: "Jane Doe", action: "placed order #1042", time: "2 min ago" }`), `viewAll?`. Initials come from `actor`.
+Line 1 is one paragraph: the actor comes first and is always shown in full
+(it's at most 32 characters), so when the text is too long it's the action
+that gets cut.
+
+**Data:** `title`, `items[{ actor, action, time }]` (0–6 items, e.g. `{ actor: "Jane Doe", action: "placed order #1042", time: "2 min ago" }`), `viewAll?`.
+
+**Initials** come from `actor`: the first letter of each of the first two words
+that contain a letter, skipping symbols and digits (`"Jane Doe"` → JD,
+`"#ops-bot"` → O, `"Mary-Jane O'Neil"` → MO). A name with no letters shows `?`.
+The same rule applies to the sidebar and top-bar avatars.
 
 **States:**
 - **1–6 items:** all shown; `viewAll: true` adds the "View all" link.
-- **Long text:** cut at 2 lines.
-- **Empty:** empty state.
+- **Long text:** cut at 2 lines (time at 1 line).
+- **Stretched card** (a taller card in the same row): the list stays
+  top-aligned and the extra space is left at the bottom.
+- **Empty:** empty state (the header, and "View all" if set, stay).
+
+Every avatar uses the same accent tint (single-accent rule, §1).
 
 ---
 
