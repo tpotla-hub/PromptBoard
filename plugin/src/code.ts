@@ -1,10 +1,10 @@
 // Runs in Figma's sandbox: has access to the canvas (figma.*) but not the DOM.
 // Validates the chosen example with the shared schema, then renders it.
 
-import { DashboardSchema } from "@promptboard/shared";
+import { DashboardSchema, formatIssues } from "@promptboard/shared";
 import { examples } from "@promptboard/shared/examples";
 import * as z from "zod";
-import type { PluginMessage, UiMessage, ValidationIssue } from "./messages";
+import type { PluginMessage, UiMessage } from "./messages";
 import { renderDashboard } from "./render";
 
 // Zod normally speeds itself up by generating code at runtime, which Figma's
@@ -33,7 +33,7 @@ figma.ui.onmessage = async (message: UiMessage) => {
     // Validate before drawing anything.
     const result = DashboardSchema.safeParse(example.data);
     if (!result.success) {
-      const issues = result.error.issues.map(toIssue);
+      const issues = formatIssues(result.error);
       const first = issues[0];
       const more = issues.length > 1 ? ` (+${issues.length - 1} more)` : "";
       figma.notify(`Invalid dashboard: ${first.message}${first.path ? ` at ${first.path}` : ""}${more}`, {
@@ -54,11 +54,3 @@ figma.ui.onmessage = async (message: UiMessage) => {
     }
   }
 };
-
-/** Zod issue → { path: "rows[0].components", message } */
-function toIssue(issue: z.core.$ZodIssue): ValidationIssue {
-  const path = issue.path
-    .map((key, i) => (typeof key === "number" ? `[${key}]` : `${i === 0 ? "" : "."}${String(key)}`))
-    .join("");
-  return { path, message: issue.message };
-}

@@ -91,13 +91,22 @@ plugin/   Figma plugin. manifest.json → dist/code.js, dist/ui.html; bundled by
   src/render/components/  one file per component + index.ts registry (type → renderer;
                         the map must cover every type, so a missing renderer is a
                         type error)
-server/   Backend that calls the LLM; holds the API key (empty until Phase 4)
+server/   Backend (Hono on Cloudflare Workers) that calls the LLM; holds the API key.
+          src/ must not use Node APIs (Workers); scripts/ run in Node.
+  src/llm/jsonSchema.ts DashboardSchema → JSON Schema for the LLM's structured output:
+                        strips keywords Claude doesn't accept (lengths, counts, ranges,
+                        pattern, default) into description text, oneOf → anyOf,
+                        additionalProperties: false on every object; throws on any
+                        unsupported keyword
+  scripts/              print-json-schema.ts (npm run schema:json)
 shared/   @promptboard/shared, used by plugin AND server. Exports TS source directly
           (no build step).
   src/tokens.ts         design tokens + all limits (list lengths, text lengths)
   src/spans.ts          span → card width maths (used by schema and renderer)
   src/schema/           Zod schema: primitives.ts, components/ (one file per type,
-                        combined in components/index.ts), dashboard.ts
+                        combined in components/index.ts), dashboard.ts, issues.ts
+                        (formatIssues(): Zod error → [{ path, message }], used by the
+                        plugin's error display and the server's retry feedback)
   examples/             example dashboards (renderer test fixtures), exported as
                         "@promptboard/shared/examples"; test-cases.json covers edge
                         cases per component; invalid/ holds ones meant to fail
@@ -181,6 +190,31 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 - **Renderer first, AI second.** A good renderer makes AI bugs easy to see.
 - **The API key lives only on the backend.** Never put it in plugin code, which ships to users.
 - **One repo, TypeScript everywhere**, so plugin and server share one schema.
+- **Structured output guarantees shape, Zod guarantees limits.** Claude's structured
+  outputs don't enforce lengths, counts or refines, so the server validates with Zod and
+  retries with the issues as feedback (max 3 attempts). Never trim or repair AI output.
+
+## Phase 4 decisions
+
+- **Model:** `claude-sonnet-5-5` by default, in one config constant so it's easy to switch.
+  The 4.8 eval compares Sonnet 5.5 vs Haiku 5.5. No Opus.
+- **Hosting:** Cloudflare Workers (free tier). Hono app is runtime-agnostic; a Node entry
+  is for local dev only.
+- **No refusal fallback, no beta headers.** A refusal returns 502 `refused`.
+- **Budget: $5 of prepaid credits for all of Phase 4** (auto-reload off). Before every
+  real LLM run, state the estimated cost and wait for approval. Keep smoke tests minimal;
+  cache the system prompt.
+- **Portfolio demo is a video.** The deployed server keeps a strict per-IP rate limit and
+  an env flag that turns generation off ("demo disabled" error). Deploying at all is
+  undecided.
+
+## Long-term direction (don't build yet)
+
+Users may later generate dashboards from a chatbot on a PromptBoard website; the plugin
+would receive the result via a short code and only draw it. So:
+- Keep `/api/generate` independent of the plugin: no plugin-specific fields or assumptions
+  in the request or response.
+- Keep CORS config easy to extend to a website origin (one list, not per-route logic).
 
 ## Roadmap
 
@@ -197,7 +231,10 @@ Phases 1 (design spec + tokens), 2 (schema + examples) and 3 (renderer) done. Ph
 step 1 (example picker, validation, page shell, sidebar, top bar, KPI card) and
 step 2 (line + bar charts, shared chart helper), step 3 (donut chart) and step 4 (data
 table) and step 5 (activity list) done, all verified in Figma. All six component types
-have renderers (placeholderCard.ts deleted). Next: Phase 4 (backend + LLM).
+have renderers (placeholderCard.ts deleted).
+
+Phase 4 in progress: step 4.1 (shared `formatIssues()`, `server/src/llm/jsonSchema.ts`,
+`npm run schema:json`) done. Next: 4.2 (Hono skeleton returning a fixture).
 
 Edge-case fixture: "Test cases (dark)" (`shared/examples/test-cases.json`, replaced
 `donut-cases.json`) covers donut, table and activity list states.
@@ -230,6 +267,7 @@ npm run build       # bundle plugin → plugin/dist
 npm run dev         # rebuild plugin on save
 npm run typecheck   # tsc --noEmit across all packages (esbuild doesn't type-check)
 npm run test:schema # validate shared/examples + check broken cases fail
+npm run schema:json # print + check the LLM's JSON Schema (-- --full prints all of it)
 ```
 
 Load in Figma desktop: Plugins → Development → Import plugin from manifest… →

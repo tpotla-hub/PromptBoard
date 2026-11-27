@@ -1,4 +1,8 @@
 {
   "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    // Runs on Cloudflare Workers, not Node: no Node types.
+    "types": []
+  },
   "include": ["src"]
 }
