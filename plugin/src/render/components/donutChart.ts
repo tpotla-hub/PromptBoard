@@ -1,6 +1,6 @@
 // Donut chart card (DESIGN_SPEC.md §5.6).
 
-import { accentOpacity, components, typography, type DonutChartComponent } from "@promptboard/shared";
+import { accentOpacity, components, donutPairRamp, typography, type DonutChartComponent } from "@promptboard/shared";
 import { cardFrame, cardHeader, emptyState } from "../card";
 import { arcAngles, formatValue, groupSegments, legendDot, percentages, type Slice } from "../chart";
 import { append, frame, plainFrame, text } from "../layout";
@@ -33,9 +33,15 @@ export function renderDonutChart(ctx: RenderContext, chart: DonutChartComponent,
   return root;
 }
 
-/** Accent ramp by rank, per theme (tokens.ts `donutRamp`); "Other" is muted. */
+/**
+ * Colour by rank, per theme; "Other" is muted. One colour: the accent ramp
+ * (tokens.ts `donutRamp`). With a secondary colour: primary and secondary
+ * alternate (`donutPairRamp`, DESIGN_SPEC.md §8.1).
+ */
 function sliceColor(ctx: RenderContext, slice: Slice, index: number): SolidPaint[] {
-  return slice.isOther ? ctx.paint("textMuted") : ctx.paint("accent", accentOpacity.donutRamp[ctx.theme][index]);
+  if (slice.isOther) return ctx.paint("textMuted");
+  if (ctx.hasSecondary) return ctx.paint(index % 2 === 0 ? "accent" : "secondary", donutPairRamp[ctx.theme][index]);
+  return ctx.paint("accent", accentOpacity.donutRamp[ctx.theme][index]);
 }
 
 /**

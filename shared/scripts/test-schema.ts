@@ -9,7 +9,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as z from "zod";
-import { DashboardSchema, type DashboardInput } from "../src";
+import { examples as exampleList } from "../examples";
+import { colors, contrast, contrastRatio, DashboardSchema, palette, paletteNames, type DashboardInput } from "../src";
 
 const examplesDir = join(dirname(fileURLToPath(import.meta.url)), "..", "examples");
 
@@ -40,7 +41,37 @@ for (const file of readdirSync(examplesDir).filter((f) => f.endsWith(".json")).s
   }
 }
 
-/* 2. Broken cases must fail ------------------------------------------ */
+// Generated variants (e.g. the style preview) must pass too.
+for (const example of exampleList.filter((e) => e.variants)) {
+  example.variants!.forEach((variant, i) => {
+    const result = DashboardSchema.safeParse(variant);
+    if (result.success) {
+      console.log(`  ${green("✓")} ${example.id} [${i + 1}] ${dim(`(${result.data.title})`)}`);
+    } else {
+      failures++;
+      console.log(`  ${red("✗")} ${example.id} [${i + 1}]`);
+      console.log(red(indent(z.prettifyError(result.error))));
+    }
+  });
+}
+
+/* 2. Palette: every named colour readable on its theme's cards -------- */
+
+console.log(`\nPalette (each shade needs ${contrast.graphics}:1 on its theme's card surface)\n`);
+
+for (const name of paletteNames) {
+  const cells = (["light", "dark"] as const).map((theme) => {
+    const hex = palette[name][theme];
+    const ratio = contrastRatio(hex, colors[theme].surface);
+    if (ratio < contrast.graphics) failures++;
+    const shown = `${theme} ${hex} ${ratio.toFixed(2)}:1`;
+    return ratio >= contrast.graphics ? shown : red(`${shown} (too low)`);
+  });
+  const ok = cells.every((c) => !c.includes("too low"));
+  console.log(`  ${ok ? green("✓") : red("✗")} ${name.padEnd(9)} ${dim(cells.join("   "))}`);
+}
+
+/* 3. Broken cases must fail ------------------------------------------ */
 
 // Each case starts from a valid example and breaks one thing.
 // `any` is deliberate: these are intentionally invalid shapes.
@@ -48,8 +79,32 @@ const base = () => structuredClone(examples["saas-analytics.json"]) as any;
 
 const brokenCases: { name: string; make: () => unknown }[] = [
   {
-    name: "Accent is not a valid hex colour",
-    make: () => ({ ...base(), accent: "blue" }),
+    name: "Colour is neither a palette name nor a hex",
+    make: () => ({ ...base(), style: { mood: "minimal", primary: "sky blue" } }),
+  },
+  {
+    name: "Unknown mood",
+    make: () => ({ ...base(), style: { mood: "bold", primary: "blue" } }),
+  },
+  {
+    name: "Hex too light for the light theme (orange-500, 2.8:1)",
+    make: () => ({ ...base(), theme: "light", style: { mood: "playful", primary: "#F97316" } }),
+  },
+  {
+    name: "Secondary hex too dark for the dark theme (indigo-900, 1.6:1)",
+    make: () => ({ ...base(), theme: "dark", style: { mood: "minimal", primary: "blue", secondary: "#312E81" } }),
+  },
+  {
+    name: "Four notes (max 3)",
+    make: () => ({ ...base(), notes: ["a", "b", "c", "d"] }),
+  },
+  {
+    name: "Missing style",
+    make: () => {
+      const d = base();
+      delete d.style;
+      return d;
+    },
   },
   {
     name: "Unknown component type",

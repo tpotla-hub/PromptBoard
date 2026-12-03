@@ -1,10 +1,10 @@
 {
   "kind": "dashboard",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "title": "Broken on purpose",
-  "subtitle": "Five cards in one row and an invalid accent colour",
+  "subtitle": "Five cards in one row and an invalid colour",
   "theme": "light",
-  "accent": "orange",
+  "style": { "mood": "minimal", "primary": "rainbow" },
   "sidebar": {
     "appName": "Test",
     "navItems": [
@@ -24,5 +24,6 @@
         { "type": "kpi", "label": "E", "value": "5" }
       ]
     }
-  ]
+  ],
+  "notes": []
 }

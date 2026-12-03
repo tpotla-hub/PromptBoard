@@ -1,8 +1,10 @@
 import * as z from "zod";
 import { SPAN_TWELFTHS } from "../spans";
-import { components, DEFAULT_ACCENT, layout } from "../tokens";
+import { contrastRatio, HEX_PATTERN, isPaletteName, resolveColor, surfaceOf } from "../color";
+import { components, contrast, layout } from "../tokens";
 import { ComponentSchema } from "./components";
-import { hexColor, list, text } from "./primitives";
+import { list, text } from "./primitives";
+import { NotesSchema, StyleSchema } from "./style";
 
 const { minNavItems, maxNavItems } = components.sidebar;
 const { maxRows, minComponentsPerRow, maxComponentsPerRow } = layout.dashboard;
@@ -56,17 +58,39 @@ export const RowSchema = z
 
 /* Dashboard ---------------------------------------------------------- */
 
-export const DashboardSchema = z.object({
-  kind: z.literal("dashboard"),
-  schemaVersion: z.literal(1),
-  title: text("pageTitle").describe("Top bar title."),
-  subtitle: text("pageSubtitle").optional(),
-  dateRange: text("dateRange").optional().describe('e.g. "Last 30 days"'),
-  theme: z.enum(["light", "dark"]),
-  accent: hexColor.default(DEFAULT_ACCENT),
-  sidebar: SidebarSchema,
-  rows: list(RowSchema, 1, maxRows).describe("Rows top to bottom, each a horizontal group of cards."),
-});
+export const DashboardSchema = z
+  .object({
+    kind: z.literal("dashboard"),
+    schemaVersion: z.literal(2),
+    title: text("pageTitle").describe("Top bar title."),
+    subtitle: text("pageSubtitle").optional(),
+    dateRange: text("dateRange").optional().describe('e.g. "Last 30 days"'),
+    theme: z.enum(["light", "dark"]),
+    style: StyleSchema,
+    sidebar: SidebarSchema,
+    rows: list(RowSchema, 1, maxRows).describe("Rows top to bottom, each a horizontal group of cards."),
+    notes: NotesSchema,
+  })
+  .superRefine((dashboard, ctx) => {
+    // A hex colour must be readable as chart data on this theme's cards. Palette
+    // names always are (each has a shade per theme, checked in test:schema).
+    for (const role of ["primary", "secondary"] as const) {
+      const choice = dashboard.style[role];
+      // Palette names pass; an invalid value already has its own issue (ColorChoiceSchema).
+      if (choice === undefined || isPaletteName(choice) || !HEX_PATTERN.test(choice)) continue;
+      const hex = resolveColor(choice, dashboard.theme);
+      const ratio = contrastRatio(hex, surfaceOf(dashboard.theme));
+      if (ratio < contrast.graphics) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["style", role],
+          message:
+            `${choice} is only ${ratio.toFixed(1)}:1 on the ${dashboard.theme} theme's cards; chart colours need at ` +
+            `least ${contrast.graphics}:1. Use a ${dashboard.theme === "light" ? "darker" : "lighter"} shade, or a palette name.`,
+        });
+      }
+    }
+  });
 
 export type NavItem = z.output<typeof NavItemSchema>;
 export type Sidebar = z.output<typeof SidebarSchema>;

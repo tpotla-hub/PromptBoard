@@ -132,13 +132,13 @@ export function legendDot(color: Paint[], size: number = l.legendDotSize): Ellip
   return dot;
 }
 
-/** Short dashed line matching the comparison series' dash pattern. */
-export function legendDash(ctx: RenderContext): LineNode {
+/** Short dashed line matching the comparison series' dash pattern and colour. */
+export function legendDash(color: Paint[]): LineNode {
   const [dash, gap] = l.comparisonDash;
   const line = figma.createLine();
   line.name = "Dash";
   line.resize(dash * 2 + gap, 0); // two dashes and the gap between them
-  line.strokes = ctx.paint("textMuted");
+  line.strokes = color;
   line.strokeWeight = l.lineWidth;
   line.dashPattern = [...l.comparisonDash];
   return line;

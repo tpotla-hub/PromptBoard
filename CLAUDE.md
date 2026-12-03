@@ -34,8 +34,11 @@ and the plugin renders it with prebuilt components and auto-layout.
 ## v1 scope
 
 - **In:** desktop dashboards only; ~8–10 components (sidebar, top bar, KPI card, bar chart,
-  line chart, donut chart, data table, activity list); light/dark themes with one accent
-  color; realistic placeholder data; prompt box, generate button, loading and error states.
+  line chart, donut chart, data table, activity list); light/dark themes; a style layer
+  (primary + optional secondary colour from a palette or a checked hex, moods: minimal
+  (default) and playful, later bold), and opt-in Indian-textile pattern sets (planned,
+  DESIGN_SPEC §8); realistic placeholder data; prompt box, generate button, loading and
+  error states.
 - **Out of v1:** website pages (planned for v2, see below), mobile screens,
   arbitrary/custom components, importing the user's design system, real data sources,
   accounts/payments/history.
@@ -91,8 +94,10 @@ plugin/   Figma plugin. manifest.json → dist/code.js, dist/ui.html; bundled by
                         (localhost is in devAllowedDomains)
   src/messages.ts       UI ↔ sandbox message types
   src/render/           renderer: index.ts (page shell + rows), layout.ts (frame/text
-                        helpers), theme.ts, fonts.ts, card.ts (card base, empty state,
-                        View all), badge.ts (tone badge), parts.ts, trend.ts
+                        helpers), theme.ts (RenderContext: resolved colours, mood, page
+                        tint, hero KPI, textPaint), fonts.ts, card.ts (card base, empty
+                        state, View all), badge.ts (tone badge), parts.ts, trend.ts
+  src/render/preview/   review boards (not dashboards): palette.ts (palette swatches)
   src/render/chart/     shared chart helper: scale.ts (pure maths: axis rounding,
                         bar layout, number formatting), segments.ts (pure donut maths:
                         "Other" grouping, percentages, arc angles), axes.ts (plot,
@@ -109,7 +114,8 @@ server/   Backend (Hono on Cloudflare Workers) that calls the LLM; holds the API
                         GENERATE_LIMITER binding; runs before every other check; no
                         binding (Node dev server, tests) = no limit
   src/routes/generate.ts  request checks (GenerateRequestSchema) → dashboard; the
-                        caller's theme/accent override the AI's; output re-validated
+                        caller's theme/accent override the AI's (accent → style.primary);
+                        output re-validated
   src/generate.ts       generateDashboard(prompt, env, callModel): up to MAX_ATTEMPTS calls;
                         each reply: strip a ```json fence → JSON.parse → normalizeModelOutput
                         → DashboardSchema. Parse/Zod failures retry by continuing the
@@ -157,15 +163,20 @@ shared/   @promptboard/shared, used by plugin AND server. Exports TS source dire
           (no build step).
   src/tokens.ts         design tokens + all limits (list lengths, text lengths)
   src/spans.ts          span → card width maths (used by schema and renderer)
+  src/color.ts          pure colour maths: resolveColor (palette name/hex → theme hex),
+                        contrastRatio, mix, textSafe, readableFill (hero fill + ink)
   src/api.ts            /api/generate contract: GenerateRequestSchema, GenerateResponse,
                         ApiError codes; client-agnostic (plugin now, website later)
   src/schema/           Zod schema: primitives.ts, components/ (one file per type,
-                        combined in components/index.ts), dashboard.ts, issues.ts
+                        combined in components/index.ts), dashboard.ts (+ the hex
+                        contrast check), style.ts (style + notes), issues.ts
                         (formatIssues(): Zod error → [{ path, message }], used by the
                         plugin's error display and the server's retry feedback)
   examples/             example dashboards (renderer test fixtures), exported as
                         "@promptboard/shared/examples"; test-cases.json covers edge
-                        cases per component; invalid/ holds ones meant to fail
+                        cases per component; invalid/ holds ones meant to fail. An entry
+                        has `data` (one dashboard), `variants` (several side by side:
+                        the style preview) or `board` (a review board, e.g. "palette")
   scripts/              test-schema.ts (Node-only; has its own tsconfig)
 scripts/  check-no-secrets.mjs: fails if a directory contains an Anthropic key ("sk-ant-"
           + 20 or more key chars; plugin build, deploy:check). Not the bare "sk-ant": the
@@ -189,6 +200,10 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 - **No hard-coded design values.** Every colour, size, gap, radius and font comes from
   `tokens.ts`; colours via `ctx.paint("tokenName", opacity?)`. Tokens that differ by
   theme are keyed `{ light, dark }` and read with `ctx.theme`.
+- **Styles (DESIGN_SPEC §8).** Radii and tints come from `ctx.mood`; a palette colour
+  used as text goes through `ctx.textPaint(name, background)` (≥ 4.5:1); computed
+  colours (tints, hero fill/ink) via `ctx.paintHex()`, always derived from tokens.
+  Status/trend badges stay green/red/grey in every style.
 - **Everything is auto-layout** with readable layer names ("KPI card / Revenue",
   "Nav item / Overview (active)"). Use `frame()` / `text()` / `append()` from layout.ts;
   FILL sizing is set in `append()` because it needs the parent.
@@ -334,6 +349,10 @@ would receive the result via a short code and only draw it. So:
 2. Define the schema in `shared/src/schema/` + 3 example dashboards. **Done.**
 3. Build the renderer with no AI: a hardcoded description renders cleanly. Hardest phase.
 4. Add the AI: backend calls the LLM, validates the result with Zod, retries on failure.
+   Order from here: 4.7 deploy-ready (done) → 4.9 style layer (B1 schema + renderer +
+   Style preview, B2 prompt rules + notes in the UI) → 4.10 Indian-textile patterns
+   (C1 engine + kantha, C2–C5 one motif each, C6 schema + prompt) → bold mood → 4.8
+   Sonnet vs Haiku eval (on the prompt we'll ship).
 5. Polish: prompt UI, theme/color picker, loading/error states, realistic data, and a
    dashboard width option (e.g. 1280 / 1440 / 1920) set by the renderer, not the AI.
 6. Package for the portfolio: README, demo GIF, case study, maybe Figma Community.
@@ -371,8 +390,18 @@ reach the server…"), example picker unchanged.
 wrangler.jsonc, per-IP rate limit (3/60 s, 6 API tests), API-key scan on the plugin build
 and the Worker bundle, build:prod checks (URL set, https, in allowedDomains; manifest still
 ["none"]), demo:on/off as a Workers secret. Free checks passed: deploy:check (1.48 MB,
-gzip 267 KB); wrangler dev with generation off: 503, 503, 503, then 429. Next: 4.8
-(Sonnet 5.5 vs Haiku 5.5 eval).
+gzip 267 KB); wrangler dev with generation off: 503, 503, 503, then 429.
+4.9 B1 done, reviewed in Figma (orange hero with dark text, pink dashed line, two-colour
+donut). Decisions: keep the text-contrast fix in all moods, keep dark hero text, keep the
+8%/10% page tint. Built: schemaVersion 2 with
+`style` { mood, primary, secondary } + `notes`; 13-colour palette (light + dark shades,
+all ≥ 3:1); hex contrast check (rejects e.g. #F97316 on light, 2.8:1); playful mood;
+hero KPI; secondary colour in line/donut/avatars; insta-creator example; Style preview
+(4 dashboards) and Palette swatches in the picker. Prompt: only renamed accent →
+style.primary (rules are B2). Dev server saves each reply to server/.smoke/dev/.
+Minimal changes on purpose: "View all" and avatar initials are now ≥ 4.5:1 (moved
+toward the text colour), which shifts them slightly in saas (dark), fitness, test-cases.
+Next: re-plan of Part C (patterns: wallpaper + doodle edges, two sets), then B2.
 
 Edge-case fixture: "Test cases (dark)" (`shared/examples/test-cases.json`, replaced
 `donut-cases.json`) covers donut, table and activity list states.

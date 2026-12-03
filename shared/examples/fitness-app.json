@@ -1,11 +1,11 @@
 {
   "kind": "dashboard",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "title": "Member activity",
   "subtitle": "Pulse Fitness app · All members",
   "dateRange": "This week",
   "theme": "light",
-  "accent": "#0D9488",
+  "style": { "mood": "minimal", "primary": "#0D9488" },
   "sidebar": {
     "appName": "Pulse",
     "navItems": [
@@ -89,5 +89,6 @@
         }
       ]
     }
-  ]
+  ],
+  "notes": []
 }

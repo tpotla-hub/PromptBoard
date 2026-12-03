@@ -18,7 +18,7 @@ export const GenerateRequestSchema = z.object({
     .max(MAX_PROMPT_CHARS, `must be at most ${MAX_PROMPT_CHARS} characters`),
   /** If given, overrides whatever theme the AI picked. */
   theme: z.enum(["light", "dark"]).optional(),
-  /** If given, overrides whatever accent the AI picked. */
+  /** If given, overrides the AI's main colour (the dashboard's style.primary). */
   accent: hexColor.optional(),
 });
 

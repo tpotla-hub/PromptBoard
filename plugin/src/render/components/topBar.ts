@@ -1,6 +1,6 @@
 // Top bar (DESIGN_SPEC.md §5.2).
 
-import { borderWidth, components, layout, radius, type Dashboard } from "@promptboard/shared";
+import { borderWidth, components, decorativeTint, layout, type Dashboard } from "@promptboard/shared";
 import { append, frame, text } from "../layout";
 import { avatar, icon } from "../parts";
 import type { RenderContext } from "../theme";
@@ -36,9 +36,12 @@ export function renderTopBar(ctx: RenderContext, dashboard: Dashboard): FrameNod
         height: t.dateRangeHeight,
         padding: { x: t.dateRangePaddingX },
         gap: t.dateRangeGap,
-        radius: radius.md,
+        radius: ctx.mood.controlRadius,
         crossAlign: "CENTER",
-        strokes: ctx.paint("border"),
+        // Playful: a soft tint (decorative, so lighter tints are fine) instead of a border.
+        ...(ctx.mood.tintedPill
+          ? { fills: ctx.paintHex(ctx.decorColor, decorativeTint.pill) }
+          : { strokes: ctx.paint("border") }),
       }),
     );
     append(pill, text({ name: "Label", content: dashboard.dateRange, style: "label", fills: ctx.paint("text") }));

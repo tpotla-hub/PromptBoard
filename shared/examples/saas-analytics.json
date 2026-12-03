@@ -1,10 +1,11 @@
 {
   "kind": "dashboard",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "title": "Product analytics",
   "subtitle": "Northwind · All plans",
   "dateRange": "Last 12 months",
   "theme": "dark",
+  "style": { "mood": "minimal", "primary": "blue" },
   "sidebar": {
     "appName": "Northwind",
     "navItems": [
@@ -102,5 +103,6 @@
         }
       ]
     }
-  ]
+  ],
+  "notes": []
 }

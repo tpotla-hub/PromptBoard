@@ -28,7 +28,7 @@ export function renderLineChart(ctx: RenderContext, chart: LineChartComponent, w
   const key = comparison
     ? legend(ctx, [
         { name: primary.name, marker: legendDot(ctx.paint("accent")) },
-        { name: comparison.name, marker: legendDash(ctx) },
+        { name: comparison.name, marker: legendDash(comparisonPaint(ctx)) },
       ])
     : undefined;
   append(root, cardHeader(ctx, chart.title, key), { h: "FILL" });
@@ -44,6 +44,11 @@ export function renderLineChart(ctx: RenderContext, chart: LineChartComponent, w
 
   chartBody(ctx, root, plot, scale, xLabelsFor(chart.xLabels, xs), chart);
   return root;
+}
+
+/** The comparison series: the secondary colour if there is one (§8.1), otherwise muted. Always dashed. */
+function comparisonPaint(ctx: RenderContext): SolidPaint[] {
+  return ctx.paint(ctx.hasSecondary ? "secondary" : "textMuted");
 }
 
 /** One series as a single vector path through its points. */
@@ -62,7 +67,7 @@ function seriesLine(ctx: RenderContext, series: LineSeries, xs: number[], scale:
   vector.name = `Line / ${series.name}`;
   vector.vectorPaths = [{ windingRule: "NONE", data }];
   vector.fills = [];
-  vector.strokes = ctx.paint(isComparison ? "textMuted" : "accent");
+  vector.strokes = isComparison ? comparisonPaint(ctx) : ctx.paint("accent");
   vector.strokeWeight = l.lineWidth;
   vector.strokeJoin = "ROUND";
   vector.strokeCap = "ROUND";

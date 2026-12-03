@@ -43,8 +43,13 @@ export function generateRoute(callModel: CallModel) {
       });
     }
 
-    // The caller's theme/accent win over the AI's choice.
-    const dashboard: DashboardInput = { ...result.dashboard, ...(theme && { theme }), ...(accent && { accent }) };
+    // The caller's theme/accent win over the AI's choice (accent = style.primary;
+    // the request field keeps its name so the API contract doesn't change).
+    const dashboard: DashboardInput = {
+      ...result.dashboard,
+      ...(theme && { theme }),
+      ...(accent && { style: { ...result.dashboard.style, primary: accent } }),
+    };
     const check = DashboardSchema.safeParse(dashboard); // overrides are validated too
     if (!check.success) {
       return sendError(c, "internal", "Dashboard failed validation after applying theme/accent.", { issues: formatIssues(check.error) });

@@ -102,7 +102,7 @@ for (const [i, prompt] of prompts.entries()) {
     if (result.attempts === 1) firstAttempt++;
     writeFileSync(file, JSON.stringify(result.dashboard, null, 2));
     const d = DashboardSchema.parse(result.dashboard);
-    console.log(green(`   ✓ valid after ${result.attempts} attempt(s): "${d.title}" (${d.theme}, ${d.accent})`));
+    console.log(green(`   ✓ valid after ${result.attempts} attempt(s): "${d.title}" (${d.theme}, ${d.style.mood}, ${d.style.primary}${d.style.secondary ? ` + ${d.style.secondary}` : ""})`));
     d.rows.forEach((r, n) => console.log(dim(`     row ${n + 1}: ${r.components.map((c) => `${c.type}${c.span ? ` ${c.span}` : ""}`).join(" + ")}`)));
     if (broken) reportForcedFix(result);
   } else {

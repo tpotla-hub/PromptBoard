@@ -4,17 +4,20 @@ import { card } from "@promptboard/shared";
 import { append, frame, text } from "./layout";
 import type { RenderContext } from "./theme";
 
-/** Card frame: surface fill, 1px border, radius lg, padding 24, vertical. */
-export function cardFrame(ctx: RenderContext, name: string, width: number, gap: number = card.gap): FrameNode {
+/**
+ * Card frame: surface fill, 1px border, padding 24, vertical; corner radius from
+ * the mood. `fill` (a computed hex) fills the card and its border instead: the hero KPI.
+ */
+export function cardFrame(ctx: RenderContext, name: string, width: number, gap: number = card.gap, fill?: string): FrameNode {
   return frame({
     name,
     direction: "VERTICAL",
     width,
     padding: card.padding,
     gap,
-    radius: card.radius,
-    fills: ctx.paint("surface"),
-    strokes: ctx.paint("border"),
+    radius: ctx.mood.cardRadius,
+    fills: fill ? ctx.paintHex(fill) : ctx.paint("surface"),
+    strokes: fill ? ctx.paintHex(fill) : ctx.paint("border"),
     strokeWeight: card.borderWidth,
   });
 }
@@ -43,7 +46,10 @@ export function emptyState(ctx: RenderContext): FrameNode {
   return body;
 }
 
-/** "View all" link for the card header (DESIGN_SPEC.md §4.3): there's more data than shown. */
+/**
+ * "View all" link for the card header (DESIGN_SPEC.md §4.3): there's more data
+ * than shown. Accent-coloured text, adjusted if needed to reach text contrast on the card.
+ */
 export function viewAllLink(ctx: RenderContext): TextNode {
-  return text({ name: "View all", content: "View all", style: "label", fills: ctx.paint("accent") });
+  return text({ name: "View all", content: "View all", style: "label", fills: ctx.textPaint("accent", ctx.colors.surface) });
 }

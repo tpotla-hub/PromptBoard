@@ -2,7 +2,7 @@
 // Every app here gets a FAKE model; the real callModel is never used.
 // Run with: npm run test:api
 
-import { DashboardSchema, DEFAULT_ACCENT, formatIssues, MAX_PROMPT_CHARS, type ApiError, type GenerateResponse } from "@promptboard/shared";
+import { DashboardSchema, DEFAULT_PRIMARY, formatIssues, MAX_PROMPT_CHARS, type ApiError, type GenerateResponse } from "@promptboard/shared";
 import { examples } from "@promptboard/shared/examples";
 import { createApp } from "../src/app";
 import type { Env, RateLimiter } from "../src/config";
@@ -62,11 +62,12 @@ await check("POST /api/generate → 200 with a valid dashboard", async () => {
   return `"${json.dashboard.title}"`;
 });
 
-await check("theme + accent override the dashboard's own", async () => {
+await check("theme + accent override the dashboard's own (accent → style.primary)", async () => {
   const res = await post(JSON.stringify({ prompt: "x", theme: "light", accent: "#0F766E" }));
   const { dashboard } = (await res.json()) as GenerateResponse;
   expect(dashboard.theme === "light", `theme ${dashboard.theme}`);
-  expect(dashboard.accent === "#0F766E", `accent ${dashboard.accent}`);
+  expect(dashboard.style.primary === "#0F766E", `primary ${dashboard.style.primary}`);
+  expect(dashboard.style.mood === "minimal", `mood ${dashboard.style.mood} (the rest of style is kept)`);
 });
 
 await check("prompt is trimmed; whitespace-only → 400 bad_request with issues", async () => {
@@ -175,7 +176,7 @@ await check("real callModel without an API key → 502 model_error, no network c
 await check("caller's theme/accent still override the model's output", async () => {
   const res = await post(JSON.stringify({ prompt: "x", theme: "light", accent: "#0F766E" }));
   const { dashboard } = (await res.json()) as GenerateResponse;
-  expect(dashboard.theme === "light" && dashboard.accent === "#0F766E", `${dashboard.theme} ${dashboard.accent}`);
+  expect(dashboard.theme === "light" && dashboard.style.primary === "#0F766E", `${dashboard.theme} ${dashboard.style.primary}`);
 });
 
 console.log("\nRate limit (fake GENERATE_LIMITER binding)\n");
@@ -392,7 +393,13 @@ const { SYSTEM_PROMPT } = await import("../src/llm/prompt");
 const { stripJsonFence } = await import("../src/generate");
 const { normalizeModelOutput, toModelShape } = await import("../src/llm/modelShape");
 const modelSchema = dashboardJsonSchema();
-const validExamples = examples.filter((e) => !e.invalid);
+// Every valid dashboard the picker offers: single examples and each variant of a
+// multi-dashboard preview (review boards like the palette have no dashboard).
+const validExamples = examples
+  .filter((e) => !e.invalid)
+  .flatMap((e) =>
+    e.variants ? e.variants.map((data, i) => ({ id: `${e.id} [${i + 1}]`, data })) : e.data !== undefined ? [{ id: e.id, data: e.data }] : [],
+  );
 type Obj = Record<string, any>;
 const clone = <T>(v: T): T => structuredClone(v);
 const sorted = (v: unknown): unknown =>
@@ -451,19 +458,20 @@ for (const ex of validExamples) {
 
 const shapedFixture = () => toModelShape(fixture) as Obj;
 
-await check('"" on optional fields becomes a missing field (accent "" → default accent)', async () => {
+await check('"" on optional fields becomes a missing field (style.primary "" → default "blue")', async () => {
   const d = shapedFixture();
   d.subtitle = "";
-  d.accent = "";
+  d.style.primary = "";
+  d.style.secondary = "";
   d.sidebar.navItems[0].icon = "";
   const kpi = d.rows[0].components[0];
   kpi.trend.comparison = "";
   const out = normalizeModelOutput(d) as Obj;
-  expect(!("subtitle" in out) && !("accent" in out), `subtitle/accent still present`);
+  expect(!("subtitle" in out) && !("primary" in out.style) && !("secondary" in out.style), `subtitle/primary/secondary still present`);
   expect(!("icon" in out.sidebar.navItems[0]), "icon still present");
   expect(!("comparison" in out.rows[0].components[0].trend), "comparison still present");
   const parsed = DashboardSchema.parse(out);
-  expect(parsed.accent === DEFAULT_ACCENT, `accent ${parsed.accent}`);
+  expect(parsed.style.primary === DEFAULT_PRIMARY, `primary ${parsed.style.primary}`);
 });
 
 await check('"" on a required field is kept, and Zod rejects it (no repair)', async () => {

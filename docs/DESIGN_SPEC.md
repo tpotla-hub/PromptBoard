@@ -15,6 +15,10 @@ All sizes are in px.
 The goal is **restrained and professional**, in the spirit of Linear and Stripe,
 and deliberately not the generic AI-dashboard look.
 
+These principles define the **minimal** mood, the default. Other moods (playful)
+are opt-in exceptions with their own rules in §8; with no style words in the
+prompt, output follows this section exactly.
+
 | Principle | Rule | Why |
 |---|---|---|
 | Borders, not shadows | Cards are a `surface` fill with a 1px `border` on a slightly tinted `background`. No drop shadows, glows or blur. | Heavy shadows and glows are the clearest sign of a template look. Borders read as precise and calm. |
@@ -105,7 +109,8 @@ common in AI products.
 
 #### Swappable accent
 
-The user picks **one** hex colour. Everything accent-related derives from it with
+The accent is the dashboard's **primary** colour (`style.primary`, §8.1): a
+palette name or a checked hex. Everything accent-related derives from it with
 opacity, so any accent works in both themes without extra values:
 
 | Derived use | Value |
@@ -564,12 +569,13 @@ apart.
 
 ```
 Dashboard
-  kind: "dashboard", schemaVersion: 1
+  kind: "dashboard", schemaVersion: 2
   title, subtitle?, dateRange?          → top bar (5.2)
   theme: "light" | "dark"
-  accent?: "#RRGGBB"                    → defaults to #3E63DD
+  style: { mood?, primary?, secondary? } → §8 (mood "minimal", primary "blue" by default)
   sidebar: { appName, navItems[4–8], user? }                 (5.1)
   rows[1–6]: { components[1–4] }        → each row is a horizontal group of cards (§3)
+  notes[0–3]: string (max 120 chars)    → shown in the plugin, never drawn (§8.4)
 
 Component: one of (chosen by its "type" field)
   kpi · lineChart · barChart · donutChart · dataTable · activityList   (5.3–5.8)
@@ -599,3 +605,83 @@ them.
 
 **Why:** these extras are what make AI dashboards look busy. They're good
 optional variants later, once the core looks right.
+
+---
+
+## 8. Styles (opt-in)
+
+The AI picks a style from bounded options; the renderer decides how each looks.
+`style` sits at page level, so v2 website pages can reuse it. With no style words
+in the prompt the result is the **minimal** mood: exactly §1–§5.
+
+### 8.1 Colours: primary and secondary
+
+`style.primary` (default `"blue"`, today's `#3E63DD`) and an optional
+`style.secondary`, each a **palette name** or a **hex**.
+
+**Palette** (`tokens.ts` `palette`): 13 named colours, each with a light and a
+dark shade, so one name works in both themes:
+
+| Name | Light | Dark | Name | Light | Dark |
+|---|---|---|---|---|---|
+| blue | `#3E63DD` | `#3E63DD` | saffron | `#D9730D` | `#FFA94D` |
+| indigo | `#4F46E5` | `#818CF8` | marigold | `#B87A00` | `#FFC53D` |
+| violet | `#7C3AED` | `#A78BFA` | green | `#15803D` | `#4ADE80` |
+| pink | `#E5488F` | `#F472B6` | teal | `#0D9488` | `#2DD4BF` |
+| rose | `#E11D48` | `#FB7185` | peacock | `#0E7490` | `#22B8CF` |
+| madder | `#B3261E` | `#F0716A` | slate | `#475569` | `#94A3B8` |
+| orange | `#E8590C` | `#FB923C` | | | |
+
+**Contrast rules** apply wherever colour carries data or text:
+
+| Use | Minimum | How |
+|---|---|---|
+| Data colours (lines, bars, donut, legend dots) | **3:1** on the card surface | Palette shades are tuned to pass (checked by `test:schema`); a hex that fails is **rejected** with a readable message, and the AI retries |
+| Coloured text ("View all", avatar initials) | **4.5:1** on what it sits on | The renderer moves the colour toward the theme's `text` until it passes |
+| Text on the hero card | **4.5:1** on the fill | White or dark ink, whichever contrasts more; if neither passes, the fill is darkened |
+
+**Decorative uses are exempt** and may use light tints, so a colour like pink can
+feel soft: the page tint, the date-pill tint, avatar and active-item tints (and
+patterns, later).
+
+**Where the secondary colour goes** (in every mood, only when there is one):
+
+| Part | With a secondary | Without |
+|---|---|---|
+| Line chart, 2nd series (still dashed) | secondary | `textMuted` |
+| Donut segments | P, S, P, S at 100/100/55/55% (light) or 100/100/65/65% (dark) | the accent ramp (§2.4) |
+| Avatars (12% tint + initials) | secondary | accent |
+| Page tint and pill tint (playful) | secondary | primary |
+| Bars, primary line, active nav item, logo, "View all" | primary | primary |
+
+**Status and trend badges stay green/red/grey** in every style: their colour
+carries meaning (good/bad), which brand colours must not override.
+
+### 8.2 Moods
+
+| | Minimal (default) | Playful |
+|---|---|---|
+| When | No style words, or "clean", "professional" | "fun", "playful", "vibrant", "colourful", "cute" |
+| Page background | `background` | `background` tinted 8% (light) / 10% (dark) with the secondary colour (or primary) |
+| Card radius | 8 | 16 |
+| Nav items, date pill | radius 6; pill has a border | full pills; the date pill gets a 14% tint, no border |
+| Badges | radius 4 | full pills |
+| Logo | radius 6 | circle |
+| Hero KPI | — | The **first KPI card** is filled with the primary colour; label, value and comparison in ink (label and comparison at 80% if that still reaches 4.5:1); the trend badge becomes a solid surface pill with its tone-coloured text |
+
+Everything else (borders not shadows, flat colour, type, spacing) stays as §1 in
+every mood. "Bold" is planned after playful is reviewed.
+
+### 8.3 Review boards
+
+The plugin's example picker has a **Style preview** (one dashboard in each mood ×
+theme, same colours) and **Palette swatches** (every colour in both themes: data
+shade with its contrast, page tint, pill tint, hero fill with ink). Review boards
+are for design review only; they are never part of a dashboard.
+
+### 8.4 Notes
+
+`notes` (0–3, each max 120 characters) are the AI's short messages to the user
+about anything it substituted or couldn't do ("Gradients aren't supported; used
+flat orange and pink"). The plugin shows them with the result; they are never
+drawn on the canvas.

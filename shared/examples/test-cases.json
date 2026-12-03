@@ -1,11 +1,11 @@
 {
   "kind": "dashboard",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "title": "Test cases",
   "subtitle": "Edge cases for each component, in one place",
   "dateRange": "This week",
   "theme": "dark",
-  "accent": "#7C3AED",
+  "style": { "mood": "minimal", "primary": "#7C3AED" },
   "sidebar": {
     "appName": "PromptBoard tests",
     "navItems": [
@@ -507,5 +507,6 @@
         }
       ]
     }
-  ]
+  ],
+  "notes": []
 }

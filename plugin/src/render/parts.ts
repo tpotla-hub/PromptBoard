@@ -2,7 +2,7 @@
 
 import { accentOpacity, avatarSize, iconSize, radius } from "@promptboard/shared";
 import { append, frame, text } from "./layout";
-import type { RenderContext } from "./theme";
+import { subtleTintOn, type RenderContext } from "./theme";
 
 /**
  * A 16×16 icon slot. For now it's a stand-in square named after the icon,
@@ -35,18 +35,24 @@ export function initials(name: string): string {
   return letters || "?";
 }
 
-/** Round avatar with initials on a 12% accent tint. */
-export function avatar(ctx: RenderContext, name: string): FrameNode {
+/**
+ * Round avatar with initials on a 12% tint of the secondary colour (or the accent
+ * when there's none). Initials are that colour, adjusted to reach text contrast
+ * on the tint over `base` (the surface it sits on).
+ */
+export function avatar(ctx: RenderContext, name: string, base: string = ctx.colors.surface): FrameNode {
+  const color = ctx.hasSecondary ? "secondary" : "accent";
   const a = frame({
     name: `Avatar / ${name}`,
     direction: "HORIZONTAL",
     width: avatarSize,
     height: avatarSize,
     radius: radius.full,
-    fills: ctx.paint("accent", accentOpacity.subtle),
+    fills: ctx.paint(color, accentOpacity.subtle),
     align: "CENTER",
     crossAlign: "CENTER",
   });
-  append(a, text({ name: "Initials", content: initials(name), style: "small", weight: 500, fills: ctx.paint("accent") }));
+  const tint = subtleTintOn(base, ctx.colors[color]);
+  append(a, text({ name: "Initials", content: initials(name), style: "small", weight: 500, fills: ctx.textPaint(color, tint) }));
   return a;
 }

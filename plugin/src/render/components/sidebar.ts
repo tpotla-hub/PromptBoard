@@ -1,6 +1,6 @@
 // Sidebar (DESIGN_SPEC.md §5.1).
 
-import { accentOpacity, borderWidth, components, layout, radius, type Sidebar } from "@promptboard/shared";
+import { accentOpacity, borderWidth, components, layout, type Sidebar } from "@promptboard/shared";
 import { append, frame, text } from "../layout";
 import { avatar, icon } from "../parts";
 import type { RenderContext } from "../theme";
@@ -32,7 +32,7 @@ export function renderSidebar(ctx: RenderContext, sidebar: Sidebar): FrameNode {
       direction: "HORIZONTAL",
       width: s.logoSize,
       height: s.logoSize,
-      radius: radius.md,
+      radius: ctx.mood.logoRadius,
       fills: ctx.paint("accent"),
     }),
   );
@@ -51,7 +51,7 @@ export function renderSidebar(ctx: RenderContext, sidebar: Sidebar): FrameNode {
         height: s.navItemHeight,
         padding: { x: s.navItemPaddingX },
         gap: s.navItemIconGap,
-        radius: s.navItemRadius,
+        radius: ctx.mood.controlRadius,
         crossAlign: "CENTER",
         fills: active ? ctx.paint("accent", accentOpacity.subtle) : [],
       }),

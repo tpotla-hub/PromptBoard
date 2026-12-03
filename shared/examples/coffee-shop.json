@@ -1,11 +1,11 @@
 {
   "kind": "dashboard",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "title": "Sales overview",
   "subtitle": "Ember & Oak Coffee · Downtown store",
   "dateRange": "Last 7 days",
   "theme": "light",
-  "accent": "#9A5B2E",
+  "style": { "mood": "minimal", "primary": "#9A5B2E" },
   "sidebar": {
     "appName": "Ember & Oak",
     "navItems": [
@@ -111,5 +111,6 @@
         }
       ]
     }
-  ]
+  ],
+  "notes": []
 }

@@ -31,7 +31,8 @@ export const radius = {
   sm: 4, // badges, status pills, bar tops
   md: 6, // small controls (date range pill)
   lg: 8, // cards
-  full: 9999, // avatars, legend dots
+  xl: 16, // cards in the playful mood
+  full: 9999, // avatars, legend dots, pills in the playful mood
 } as const;
 
 export type RadiusToken = keyof typeof radius;
@@ -142,6 +143,119 @@ export const accentOpacity = {
 
 /** Opacity for subtle positive/negative backgrounds (trend and status badges). */
 export const statusBadgeOpacity = 0.12;
+
+/* ------------------------------------------------------------------ */
+/* Styles: palette, contrast, moods (DESIGN_SPEC.md §8)                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Named colours the AI can pick for `style.primary` / `style.secondary`. Each has
+ * a shade per theme, tuned to reach `contrast.graphics` on that theme's `surface`
+ * (npm run test:schema checks it). A hex is also allowed, if it passes the same check.
+ */
+export const palette = {
+  blue: { light: "#3E63DD", dark: "#3E63DD" }, // the default (today's accent)
+  indigo: { light: "#4F46E5", dark: "#818CF8" },
+  violet: { light: "#7C3AED", dark: "#A78BFA" },
+  pink: { light: "#E5488F", dark: "#F472B6" },
+  rose: { light: "#E11D48", dark: "#FB7185" },
+  madder: { light: "#B3261E", dark: "#F0716A" }, // madder red, a textile dye
+  orange: { light: "#E8590C", dark: "#FB923C" },
+  saffron: { light: "#D9730D", dark: "#FFA94D" },
+  marigold: { light: "#B87A00", dark: "#FFC53D" },
+  green: { light: "#15803D", dark: "#4ADE80" },
+  teal: { light: "#0D9488", dark: "#2DD4BF" },
+  peacock: { light: "#0E7490", dark: "#22B8CF" },
+  slate: { light: "#475569", dark: "#94A3B8" },
+} as const satisfies Record<string, Record<ThemeName, string>>;
+
+export type PaletteName = keyof typeof palette;
+export const paletteNames = Object.keys(palette) as PaletteName[];
+
+/** `style.primary` when the AI gives none: today's accent. */
+export const DEFAULT_PRIMARY: PaletteName = "blue";
+
+/**
+ * Minimum WCAG contrast ratios. They apply where colour carries data or text:
+ * chart lines, bars, donut colours and text. Decorative tints (page tint, avatar
+ * and pill backgrounds, patterns) are exempt.
+ */
+export const contrast = {
+  /** Data colours (primary/secondary) against the card surface. */
+  graphics: 3,
+  /** Text against whatever it sits on. */
+  text: 4.5,
+} as const;
+
+/**
+ * Text colours for text on a filled colour (the playful hero KPI card): the
+ * renderer uses whichever contrasts more with the fill.
+ */
+export const inkOnColor = { light: "#FFFFFF", dark: "#18181B" } as const;
+
+export type MoodName = "minimal" | "playful";
+
+export interface MoodTokens {
+  readonly cardRadius: number;
+  /** Nav items and the date pill. */
+  readonly controlRadius: number;
+  /** Trend and status badges. */
+  readonly badgeRadius: number;
+  readonly logoRadius: number;
+  /** Page background tinted with the secondary colour (or primary), per theme. 0 = none. */
+  readonly pageTint: Record<ThemeName, number>;
+  /** The date pill gets a tinted fill instead of a border. */
+  readonly tintedPill: boolean;
+  /** The first KPI card is filled with the primary colour. */
+  readonly heroKpi: boolean;
+}
+
+/**
+ * Mood presets (DESIGN_SPEC.md §8.2). Minimal is the v1 look, unchanged; the
+ * others are opt-in. "bold" comes later.
+ */
+export const moods = {
+  minimal: {
+    cardRadius: radius.lg,
+    controlRadius: radius.md,
+    badgeRadius: radius.sm,
+    logoRadius: radius.md,
+    pageTint: { light: 0, dark: 0 },
+    tintedPill: false,
+    heroKpi: false,
+  },
+  playful: {
+    cardRadius: radius.xl,
+    controlRadius: radius.full,
+    badgeRadius: radius.full,
+    logoRadius: radius.full,
+    pageTint: { light: 0.08, dark: 0.1 },
+    tintedPill: true,
+    heroKpi: true,
+  },
+} as const satisfies Record<MoodName, MoodTokens>;
+
+export const moodNames = Object.keys(moods) as MoodName[];
+
+/** Decorative tints of the palette colours (exempt from contrast rules). */
+export const decorativeTint = {
+  /** Date pill fill in moods with `tintedPill`. */
+  pill: 0.14,
+  /** KPI label and comparison on the hero card: ink at this opacity (if it still reaches contrast.text). */
+  heroMutedInk: 0.8,
+} as const;
+
+/**
+ * Donut colours when there's a secondary colour: primary and secondary
+ * alternate (P, S, P, S) at these opacities, per theme.
+ */
+export const donutPairRamp = {
+  light: [1, 1, 0.55, 0.55],
+  dark: [1, 1, 0.65, 0.65],
+} as const satisfies Record<ThemeName, readonly number[]>;
+
+/** Most notes the AI can add (things it substituted or couldn't do). */
+export const maxNotes = 3;
 
 /* ------------------------------------------------------------------ */
 /* Layout                                                              */
@@ -335,6 +449,8 @@ export const textLimits = {
   actor: 32,
   action: 80,
   time: 16,
+  // Notes to the user (shown in the plugin, not on the canvas)
+  note: 120,
 } as const;
 
 export type TextLimit = keyof typeof textLimits;

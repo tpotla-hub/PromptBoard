@@ -1,24 +1,78 @@
-import { colors, type ColorTokens, type Dashboard, type ThemeName } from "@promptboard/shared";
+import {
+  accentOpacity,
+  colors,
+  mix,
+  moods,
+  resolveColor,
+  textSafe,
+  type ColorTokens,
+  type Dashboard,
+  type KpiComponent,
+  type MoodTokens,
+  type ThemeName,
+} from "@promptboard/shared";
 
-export type ColorName = keyof ColorTokens;
+/** Theme tokens plus the style's second colour (equal to the accent when there's none). */
+export type ColorName = keyof ColorTokens | "secondary";
 
-/** Everything components need to know about the current theme. */
+/** Everything components need to know about the current theme and style. */
 export interface RenderContext {
   /** Current theme, for the few tokens that differ by theme (e.g. the donut ramp). */
   theme: ThemeName;
-  /** Theme colours with the user's accent applied. */
+  /** Mood preset (DESIGN_SPEC.md §8.2): radii, page tint, hero card. */
+  mood: MoodTokens;
+  /** Theme colours with the style applied: accent = primary, secondary = secondary (or primary). */
   colors: Record<ColorName, string>;
+  /** Whether the dashboard has a secondary colour (otherwise secondary-coloured parts fall back). */
+  hasSecondary: boolean;
+  /** Page background: the theme's, tinted in moods with a page tint. */
+  pageBackground: string;
+  /** Colour for decorative tints (page tint, pill, avatar): secondary if there is one, else primary. */
+  decorColor: string;
+  /** The KPI drawn as the filled hero card (moods with heroKpi): the first KPI on the page. */
+  heroKpi?: KpiComponent;
   /** Solid fill for a colour token, optionally at an opacity (0–1). */
   paint(name: ColorName, opacity?: number): SolidPaint[];
+  /** Solid fill for a colour computed from tokens (tints, ink on a fill). */
+  paintHex(hex: string, opacity?: number): SolidPaint[];
+  /** A colour token used as TEXT on `background`: adjusted until it reaches the text contrast minimum. */
+  textPaint(name: ColorName, background: string): SolidPaint[];
 }
 
 export function createContext(dashboard: Dashboard): RenderContext {
-  const resolved = { ...colors[dashboard.theme], accent: dashboard.accent };
+  const theme = dashboard.theme;
+  const { style } = dashboard;
+  const primary = resolveColor(style.primary, theme);
+  const secondary = style.secondary !== undefined ? resolveColor(style.secondary, theme) : undefined;
+  const resolved: Record<ColorName, string> = { ...colors[theme], accent: primary, secondary: secondary ?? primary };
+  const mood = moods[style.mood];
+  const decorColor = secondary ?? primary;
+  const paintHex = (hex: string, opacity = 1): SolidPaint[] => [{ type: "SOLID", color: hexToRgb(hex), opacity }];
+
   return {
-    theme: dashboard.theme,
+    theme,
+    mood,
     colors: resolved,
-    paint: (name, opacity = 1) => [{ type: "SOLID", color: hexToRgb(resolved[name]), opacity }],
+    hasSecondary: secondary !== undefined,
+    pageBackground: mix(resolved.background, decorColor, mood.pageTint[theme]),
+    decorColor,
+    heroKpi: mood.heroKpi ? firstKpi(dashboard) : undefined,
+    paint: (name, opacity = 1) => paintHex(resolved[name], opacity),
+    paintHex,
+    textPaint: (name, background) => paintHex(textSafe(resolved[name], background, theme)),
   };
+}
+
+function firstKpi(dashboard: Dashboard): KpiComponent | undefined {
+  for (const row of dashboard.rows) {
+    for (const component of row.components) if (component.type === "kpi") return component;
+  }
+  return undefined;
+}
+
+/** What an avatar's or active item's 12% tint looks like on the surface (for text contrast). */
+export function subtleTintOn(base: string, color: string): string {
+  return mix(base, color, accentOpacity.subtle);
 }
 
 /** "#3E63DD" → Figma RGB (0–1 channels). Hex is already validated by the schema. */

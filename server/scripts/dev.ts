@@ -4,11 +4,12 @@
 //           npm run dev:server -- --fake=invalid  (every attempt canned broken: free 422)
 //
 // Reads server/.dev.vars (gitignored) if it exists; copy .dev.vars.example to start.
-// Real LLM calls cost money; each one is logged to the spend ledger. The --fake
-// modes exist only here (dev), never in the Worker.
+// Real LLM calls cost money; each one is logged to the spend ledger, and each
+// reply is saved to server/.smoke/dev/ (gitignored) so a result can be inspected
+// later. The --fake modes exist only here (dev), never in the Worker.
 
 import { serve } from "@hono/node-server";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createApp } from "../src/app";
 import type { Env } from "../src/config";
 import { callModel, type CallModel } from "../src/llm/client";
@@ -31,6 +32,7 @@ const loggedCallModel: CallModel = async (messages, callEnv, options) => {
   const prompt = typeof messages[0]?.content === "string" ? messages[0].content : "";
   const attempt = (messages.length + 1) / 2;
   const result = await callModel(messages, callEnv, options);
+  if (result.ok) saveReply(prompt, attempt, result.text);
   if (result.usage) {
     recordSpend("dev-server", prompt, result.usage, attempt);
     console.log(
@@ -43,6 +45,19 @@ const loggedCallModel: CallModel = async (messages, callEnv, options) => {
   }
   return result;
 };
+/** Saves a real model reply as-is (before any parsing) to server/.smoke/dev/ (gitignored). */
+const savedDir = new URL("../.smoke/dev/", import.meta.url);
+function saveReply(prompt: string, attempt: number, text: string) {
+  try {
+    mkdirSync(savedDir, { recursive: true });
+    const file = new URL(`${new Date().toISOString().replace(/[:.]/g, "-")}-attempt${attempt}.json`, savedDir);
+    writeFileSync(file, JSON.stringify({ prompt, attempt, reply: text }, null, 2));
+    console.log(`    saved reply: server/.smoke/dev/${file.pathname.split("/").pop()}`);
+  } catch (error) {
+    console.warn(`    couldn't save the reply: ${error instanceof Error ? error.message : error}`);
+  }
+}
+
 // Dev-only fake modes, to see the plugin's retry and 422 states. Canned attempts
 // wait a moment so the UI's timer is visible.
 const fake = process.argv.find((a) => a.startsWith("--fake="))?.slice("--fake=".length);

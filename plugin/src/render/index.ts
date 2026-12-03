@@ -17,7 +17,7 @@ export async function renderDashboard(dashboard: Dashboard): Promise<FrameNode> 
     direction: "HORIZONTAL",
     width: d.frameWidth,
     minHeight: d.frameMinHeight,
-    fills: ctx.paint("background"),
+    fills: ctx.paintHex(ctx.pageBackground), // the theme background, tinted in some moods (§8.2)
   });
   root.clipsContent = true;
 
@@ -65,7 +65,7 @@ const DASHBOARD_KEY = "promptboard";
  * - Otherwise: canvasGap to the right of everything already on the page (so
  *   nothing overlaps), top-aligned with the most recent dashboard if there is one.
  */
-function placeOnCanvas(node: FrameNode) {
+export function placeOnCanvas(node: FrameNode) {
   node.setPluginData(DASHBOARD_KEY, "dashboard");
   const others = figma.currentPage.children.filter((n) => n.id !== node.id);
 
