@@ -11,11 +11,10 @@
 import { mkdirSync, existsSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { DashboardSchema, SPAN_TWELFTHS, type CardSpan } from "@promptboard/shared";
-import { examples } from "@promptboard/shared/examples";
 import { MAX_ATTEMPTS, MODEL } from "../src/config";
 import { generateDashboard, type GenerateResult } from "../src/generate";
-import { callModel, type CallModel } from "../src/llm/client";
-import { toModelShape } from "../src/llm/modelShape";
+import { callModel } from "../src/llm/client";
+import { brokenReply, cannedFirst, CANNED_MODEL } from "./fakes";
 import { BUDGET_USD, recordSpend, totalSpend, usd } from "./spend";
 
 const green = (s: string) => `\x1b[32m${s}\x1b[0m`;
@@ -79,7 +78,7 @@ for (const [i, prompt] of prompts.entries()) {
 
   const model = broken ? cannedFirst(broken.text, callModel) : callModel;
   const result = await generateDashboard(prompt, env, model);
-  const realUsage = result.usage.filter((u) => u.model !== "canned");
+  const realUsage = result.usage.filter((u) => u.model !== CANNED_MODEL);
   const firstReal = broken ? 2 : 1;
   realUsage.forEach((u, n) => {
     recordSpend("smoke", prompt, u, firstReal + n);
@@ -117,25 +116,6 @@ const n = prompts.length;
 console.log(
   `\n${forced ? "" : `First attempt: ${firstAttempt}/${n} · `}final: ${passed}/${n} valid · this run ${usd(runCost)} · total ${usd(totalSpend())} of ${usd(BUDGET_USD)}\n`,
 );
-
-/** The SaaS example in model shape, broken in two ways: a 61-char title and row 2 spans 1/2 + 1/3. */
-function brokenReply() {
-  const d = toModelShape(examples.find((e) => e.id === "saas-analytics")!.data) as any;
-  d.title = "Northwind subscription revenue, churn and account health view"; // 61 chars (max 40)
-  d.rows[1].components[0].span = "1/2";
-  d.rows[1].components[1].span = "1/3";
-  return { text: JSON.stringify(d), title: d.title as string, spans: "1/2 + 1/3" };
-}
-
-/** Attempt 1 returns `text` (no cost); later attempts go to the real model. */
-function cannedFirst(text: string, real: CallModel): CallModel {
-  let calls = 0;
-  return async (messages, callEnv) => {
-    if (calls++ > 0) return real(messages, callEnv);
-    const usage = { model: "canned", inputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0, outputTokens: 0, thinkingTokens: 0, costUsd: 0, ms: 0 };
-    return { ok: true, text, assistant: { role: "assistant", content: text }, usage };
-  };
-}
 
 function reportForcedFix(result: Extract<GenerateResult, { ok: true }>) {
   const d = DashboardSchema.parse(result.dashboard);

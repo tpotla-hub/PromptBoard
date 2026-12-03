@@ -181,7 +181,7 @@ await check("caller's theme/accent still override the model's output", async () 
 console.log("\nRetry loop (scripted fake model)\n");
 
 const { generateDashboard } = await import("../src/generate");
-const { MAX_FEEDBACK_ISSUES, RETRY_DEADLINE_MS } = await import("../src/config");
+const { CALL_TIMEOUT_MS, MAX_FEEDBACK_ISSUES, RETRY_DEADLINE_MS, TOTAL_BUDGET_MS } = await import("../src/config");
 type Msg = { role: string; content: unknown };
 /** A fake model that returns `script` in order (the last one repeats) and records each conversation it got. */
 function scripted(...script: ModelResult[]) {
@@ -259,6 +259,22 @@ await check(`no new attempt after ${RETRY_DEADLINE_MS / 1000} s (injected clock)
   expect(!r.ok && r.message.includes("No time left"), !r.ok ? r.message : "");
 });
 
+await check(`each call's timeout is min(${CALL_TIMEOUT_MS / 1000} s, time left of ${TOTAL_BUDGET_MS / 1000} s)`, async () => {
+  let t = 0;
+  const timeouts: (number | undefined)[] = [];
+  const { model } = scripted(reply(tooLongTitle), reply(tooLongTitle), reply(validText));
+  const timed: CallModel = async (m, e, o) => {
+    timeouts.push(o?.timeoutMs);
+    t += 20_000; // each attempt takes 20 s: starts at 0, 20 and 40 s (all before the 45 s deadline)
+    return model(m, e, o);
+  };
+  const r = await generateDashboard("p", {}, timed, { now: () => t });
+  const expected = [0, 20_000, 40_000].map((start) => Math.min(CALL_TIMEOUT_MS, TOTAL_BUDGET_MS - start));
+  expect(r.ok && r.attempts === 3, `ok ${r.ok}, attempts ${r.attempts}`);
+  expect(JSON.stringify(timeouts) === JSON.stringify(expected), `timeouts ${timeouts}, expected ${expected}`);
+  return timeouts.map((ms) => `${ms! / 1000} s`).join(", ");
+});
+
 await check('"" on a required field reaches the feedback as "must not be empty"', async () => {
   const shaped = (await import("../src/llm/modelShape")).toModelShape(fixture) as Record<string, unknown>;
   shaped.title = "";
@@ -281,6 +297,21 @@ await check("POST /api/generate: invalid then valid → 200 with attempts 2", as
   expect(res.status === 200, `status ${res.status}`);
   const json = (await res.json()) as GenerateResponse;
   expect(json.attempts === 2, `attempts ${json.attempts}`);
+});
+
+await check("dev --fake=retry: EVERY request starts with the canned broken attempt (3 requests in a row)", async () => {
+  const { brokenReply, cannedFirst } = await import("./fakes");
+  const { model: real, calls } = scripted(reply(validText)); // stands in for the real LLM
+  const fakeApp = createApp({ callModel: cannedFirst(brokenReply().text, real) }); // created once, like dev.ts
+  for (const n of [1, 2, 3]) {
+    const res = await post(JSON.stringify({ prompt: `request ${n}` }), {}, {}, fakeApp);
+    const json = (await res.json()) as GenerateResponse;
+    expect(res.status === 200 && json.attempts === 2, `request ${n}: status ${res.status}, attempts ${json.attempts}`);
+    const last = calls[calls.length - 1];
+    expect(calls.length === n && last.length === 3 && last[0].content === `request ${n}`, `request ${n}: real model got ${calls.length} call(s), ${last.length} messages`);
+    expect(String(last[2].content).includes("- title: must be at most 40 characters"), `request ${n}: no retry feedback`);
+  }
+  return "attempts 2, 2, 2";
 });
 
 console.log("\nModel output shape (normalize before Zod)\n");

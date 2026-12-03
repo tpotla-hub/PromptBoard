@@ -107,6 +107,15 @@
     border-radius: 6px;
     background: var(--figma-color-bg-danger-tertiary);
   }
+  #issues li.more {
+    background: none;
+    color: var(--figma-color-text-secondary);
+  }
+  #issues .where {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
   #issues code {
     display: block;
     margin-top: 2px;
@@ -142,8 +151,10 @@
   // Backend URL, filled in by build.mjs (PROMPTBOARD_API_URL; default the local dev server).
   const API_URL = "__API_URL__";
   const MAX_PROMPT = 500;
-  // Generation takes a while once the LLM is in (20–60 s); give up after 90 s.
+  // The server always answers within 80 s (its total budget); give up after 90 s.
   const TIMEOUT_MS = 90000;
+  // Longest issue list shown; the rest are counted.
+  const MAX_SHOWN_ISSUES = 8;
 
   const prompt = document.getElementById("prompt");
   const count = document.getElementById("count");
@@ -155,6 +166,9 @@
 
   let examplesLoaded = false;
   let busy = false;
+  // Set while a generated dashboard is being rendered: shown with the result.
+  let generated = null; // { attempts, seconds }
+  let ticker = null;
 
   function send(message) {
     parent.postMessage({ pluginMessage: message }, "*");
@@ -165,18 +179,65 @@
     status.className = kind || "";
   }
 
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+  // Labels for schema field names; an index makes them singular ("Row 2", "card 1").
+  const FIELD_LABELS = {
+    rows: "row", components: "card", navItems: "nav item", items: "item", cells: "cell",
+    bars: "bar", segments: "segment", columns: "column", xLabels: "x label", values: "value",
+    series: "series",
+  };
+
+  /** "rows[1].components[0].title" → "Row 2 › card 1 › title"; "" → "Whole dashboard". */
+  function describePath(path) {
+    if (!path) return "Whole dashboard";
+    const parts = [];
+    for (const [, name, index] of path.matchAll(/([A-Za-z]+)(?:\[(\d+)\])?/g)) {
+      // "rows" inside a card is a data table's rows, not the dashboard's.
+      const label = name === "rows" && parts.length > 0 ? "table row" : FIELD_LABELS[name];
+      const words = name.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase(); // dateRange → date range
+      if (label && index !== undefined) parts.push(`${label} ${Number(index) + 1}`);
+      else if (label) parts.push(label === "series" ? label : `${label}s`);
+      else parts.push(index !== undefined ? `${words} ${Number(index) + 1}` : words);
+    }
+    const text = parts.join(" › ");
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
   // textContent (not innerHTML), so JSON content can never inject markup.
   function showIssues(list) {
-    issues.replaceChildren(
-      ...(list || []).map((issue) => {
-        const li = document.createElement("li");
-        li.textContent = issue.message;
-        const where = document.createElement("code");
-        where.textContent = issue.path ? `at ${issue.path}` : "at the top level";
-        li.append(where);
-        return li;
-      }),
-    );
+    const all = list || [];
+    const items = all.slice(0, MAX_SHOWN_ISSUES).map((issue) => {
+      const li = document.createElement("li");
+      const where = document.createElement("span");
+      where.className = "where";
+      where.textContent = describePath(issue.path);
+      const raw = document.createElement("code");
+      raw.textContent = issue.path || "(root)";
+      li.append(where, issue.message, raw);
+      return li;
+    });
+    if (all.length > MAX_SHOWN_ISSUES) {
+      const more = document.createElement("li");
+      more.className = "more";
+      more.textContent = `…and ${all.length - MAX_SHOWN_ISSUES} more`;
+      items.push(more);
+    }
+    issues.replaceChildren(...items);
+  }
+
+  /** Shows "Generating… N s" until stopTicker(); returns the start time. */
+  function startTicker() {
+    const started = Date.now();
+    const tick = () => setStatus(`Generating… ${Math.round((Date.now() - started) / 1000)} s`);
+    tick();
+    ticker = setInterval(tick, 1000);
+    return started;
+  }
+
+  function stopTicker() {
+    clearInterval(ticker);
+    ticker = null;
   }
 
   function updateButtons() {
@@ -197,7 +258,8 @@
     if (busy || prompt.value.trim().length === 0) return;
     setBusy(true);
     showIssues([]);
-    setStatus("Generating…");
+    generated = null;
+    const started = startTicker();
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -219,7 +281,9 @@
       return;
     } finally {
       clearTimeout(timer);
+      stopTicker();
     }
+    const seconds = Math.round((Date.now() - started) / 1000);
 
     let body;
     try {
@@ -232,12 +296,13 @@
 
     if (!response.ok) {
       setBusy(false);
-      setStatus(errorText(response.status, body), "error");
+      setStatus(`${errorText(response.status, body)} (${seconds} s)`, "error");
       showIssues(body.issues);
       return;
     }
 
     // Validated again and drawn by code.ts; it answers with rendered / invalid / error.
+    generated = { attempts: body.attempts, seconds };
     setStatus("Rendering…");
     send({ type: "render-dashboard", data: body.dashboard });
   }
@@ -247,8 +312,11 @@
     switch (body.error) {
       case "bad_request":
         return `Check the prompt: ${body.message}`;
-      case "invalid_output":
-        return `The AI's dashboard still had problems after ${body.attempts ?? "several"} attempts. Try rephrasing.`;
+      case "invalid_output": {
+        const problems = plural(body.issues?.length ?? 0, "problem");
+        const attempts = body.attempts ? plural(body.attempts, "attempt") : "several attempts";
+        return `The AI's dashboard still had ${problems} after ${attempts}. Try rephrasing or simplifying the prompt.`;
+      }
       case "rate_limited":
         return "Too many requests. Wait a minute and try again.";
       case "refused":
@@ -272,6 +340,7 @@
   renderButton.onclick = () => {
     setBusy(true);
     showIssues([]);
+    generated = null;
     setStatus("Rendering…");
     send({ type: "render", exampleId: select.value });
   };
@@ -292,7 +361,10 @@
     setBusy(false);
 
     if (message.type === "rendered") {
-      setStatus(`Rendered "${message.title}".`, "success");
+      const how = generated
+        ? ` (${generated.attempts === 1 ? "first attempt" : `after ${generated.attempts} attempts`}, ${generated.seconds} s)`
+        : "";
+      setStatus(`Rendered "${message.title}"${how}.`, "success");
     } else if (message.type === "invalid") {
       setStatus(`Not rendered: ${message.issues.length} problem(s) in the JSON.`, "error");
       showIssues(message.issues);

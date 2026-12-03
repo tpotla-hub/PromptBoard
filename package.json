@@ -13,7 +13,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test:schema": "npm run test:schema -w shared",
     "schema:json": "npm run schema:json -w server --",
-    "dev:server": "npm run dev -w server",
+    "dev:server": "npm run dev -w server --",
     "test:api": "npm run test:api -w server",
     "count-tokens": "npm run count-tokens -w server",
     "smoke": "npm run smoke -w server --",

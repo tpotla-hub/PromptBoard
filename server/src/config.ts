@@ -13,6 +13,15 @@ export const MAX_ATTEMPTS = 3;
  */
 export const RETRY_DEADLINE_MS = 45_000;
 
+/**
+ * Total time for one /api/generate request, kept under the plugin's 90 s timeout
+ * so it always gets an answer. Each model call gets min(CALL_TIMEOUT_MS, time left).
+ */
+export const TOTAL_BUDGET_MS = 80_000;
+
+/** Longest single model call (the SDK's one retry included). */
+export const CALL_TIMEOUT_MS = 60_000;
+
 /** Most validation issues listed in one retry message (the rest are counted). */
 export const MAX_FEEDBACK_ISSUES = 20;
 

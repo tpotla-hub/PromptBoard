@@ -5,10 +5,11 @@
 // fails DashboardSchema is retried by continuing the conversation: the model's
 // own reply goes back unchanged, followed by the problems (feedback.ts). Never
 // repaired. Refusals, API errors and cut-off output (max_tokens) aren't retried,
-// and no new attempt starts after RETRY_DEADLINE_MS.
+// no new attempt starts after RETRY_DEADLINE_MS, and each call's timeout is the
+// time left of TOTAL_BUDGET_MS (so the plugin always gets an answer in time).
 
 import { DashboardSchema, formatIssues, type ApiErrorCode, type DashboardInput, type ValidationIssue } from "@promptboard/shared";
-import { MAX_ATTEMPTS, RETRY_DEADLINE_MS, type Env } from "./config";
+import { CALL_TIMEOUT_MS, MAX_ATTEMPTS, RETRY_DEADLINE_MS, TOTAL_BUDGET_MS, type Env } from "./config";
 import type { CallModel, CallUsage, ModelMessage } from "./llm/client";
 import { PARSE_FEEDBACK, validationFeedback } from "./llm/feedback";
 import { normalizeModelOutput } from "./llm/modelShape";
@@ -46,7 +47,8 @@ export async function generateDashboard(prompt: string, env: Env, callModel: Cal
 
   for (;;) {
     meta.attempts++;
-    const result = await callModel([...messages], env);
+    const timeoutMs = Math.min(CALL_TIMEOUT_MS, TOTAL_BUDGET_MS - (now() - started));
+    const result = await callModel([...messages], env, { timeoutMs });
     if (result.usage) meta.usage.push(result.usage);
 
     if (!result.ok) {

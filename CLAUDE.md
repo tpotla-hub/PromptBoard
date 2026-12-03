@@ -81,7 +81,9 @@ plugin/   Figma plugin. manifest.json → dist/code.js, dist/ui.html; bundled by
   src/code.ts           sandbox entry: validateAndRender() for a bundled example or the
                         backend's dashboard (untrusted: always re-validated)
   src/ui.html           plain HTML/CSS + small inline script: prompt box (fetches
-                        /api/generate, loading/error text) + example picker. "__API_URL__"
+                        /api/generate; "Generating… N s"; result shows attempts + time;
+                        422 issues as readable paths "Row 2 › card 1 › title", max 8)
+                        + example picker. "__API_URL__"
                         is replaced by build.mjs (PROMPTBOARD_API_URL, default
                         http://localhost:8787); the host must be in manifest networkAccess
                         (localhost is in devAllowedDomains)
@@ -108,7 +110,8 @@ server/   Backend (Hono on Cloudflare Workers) that calls the LLM; holds the API
                         → DashboardSchema. Parse/Zod failures retry by continuing the
                         conversation (the model's exact reply + feedback); refused,
                         api_error and max_tokens don't retry; no new attempt after
-                        RETRY_DEADLINE_MS (45 s). Never repairs output. Result lists each
+                        RETRY_DEADLINE_MS (45 s); each call's timeout is min(60 s, time
+                        left of TOTAL_BUDGET_MS 80 s), under the plugin's 90 s. Never repairs output. Result lists each
                         failed attempt's issues and feedback
   src/llm/client.ts     callModel(messages, env): the only LLM call (Sonnet 5.5, no
                         output_config.format, effort "low", cached system prompt); returns
@@ -119,8 +122,8 @@ server/   Backend (Hono on Cloudflare Workers) that calls the LLM; holds the API
   src/llm/prompt.ts     SYSTEM_PROMPT, limits interpolated from tokens.ts; user's explicit
                         layout choices first, default layout only for the rest; ends
                         with schemaDescription() + an example in the model's shape
-  src/config.ts         MODEL, MAX_ATTEMPTS, RETRY_DEADLINE_MS, MAX_FEEDBACK_ISSUES, body
-                        limit, Env (ANTHROPIC_API_KEY, GENERATION_ENABLED, ALLOWED_ORIGINS)
+  src/config.ts         MODEL, MAX_ATTEMPTS, RETRY_DEADLINE_MS, TOTAL_BUDGET_MS,
+                        CALL_TIMEOUT_MS, MAX_FEEDBACK_ISSUES, body limit, Env (ANTHROPIC_API_KEY, GENERATION_ENABLED, ALLOWED_ORIGINS)
   src/errors.ts         sendError(): every non-200 is an ApiError { error, message, issues? }
   src/worker.ts         Cloudflare Workers entry
   .dev.vars.example     local env template (copy to .dev.vars, gitignored)
@@ -133,7 +136,8 @@ server/   Backend (Hono on Cloudflare Workers) that calls the LLM; holds the API
                         an optional field → missing, unknown keys dropped; "" on a
                         required field is left for Zod to reject) and toModelShape()
                         (the prompt's example); both driven by DashboardSchema's JSON Schema
-  scripts/              dev.ts (local Node server, :8787; logs LLM spend), test-api.ts
+  scripts/              dev.ts (local Node server, :8787 or PORT; logs LLM spend; dev-only
+                        --fake=retry / --fake=invalid via fakes.ts), test-api.ts
                         (in-process, fake model, free), print-json-schema.ts,
                         count-tokens.ts (free input-size check), smoke.ts (REAL calls through
                         the retry loop, asks first, budget guard; --forced-retry: canned
@@ -307,6 +311,12 @@ refused / api_error / max_tokens, 45 s deadline for a new attempt) done, verifie
 1/2 + 1/3): attempt 2 fixed both and changed nothing else ($0.03). Smoke --layout: 4/4 on
 the first attempt, 4/4 final ($0.06). Phase 4 spend so far $0.19 of $5. Next: 4.6 (end to
 end in Figma: UI shows the attempt count and readable 422 issues).
+4.6 done, tested in Figma: UI timer, "first attempt / after N attempts", readable issue
+paths (max 8); server total budget 80 s (per call min(60 s, time left), 1 SDK retry);
+dev-only `--fake=retry|invalid` (canned attempt 1 on every request, not just the first).
+Figma checks passed: --fake=retry twice in a row ("after 2 attempts", timer visible),
+--fake=invalid (red 422 with readable paths, nothing drawn), server stopped ("Can't
+reach the server…"), example picker unchanged. Next: 4.7 (deploy to Cloudflare Workers).
 
 Edge-case fixture: "Test cases (dark)" (`shared/examples/test-cases.json`, replaced
 `donut-cases.json`) covers donut, table and activity list states.
@@ -340,7 +350,10 @@ npm run dev         # rebuild plugin on save
 npm run typecheck   # tsc --noEmit across all packages (esbuild doesn't type-check)
 npm run test:schema # validate shared/examples + check broken cases fail
 npm run schema:json # print + check the prompt's schema description (-- --json adds the JSON Schema)
-npm run dev:server  # local backend on http://localhost:8787 (restarts on save)
+npm run dev:server  # local backend on http://localhost:8787 (restarts on save; REAL LLM)
+                    #   -- --fake=retry (canned broken attempt 1, real attempt 2)
+                    #   -- --fake=invalid (always broken: free 422); demo mode:
+                    #   GENERATION_ENABLED=false npm run dev:server
 npm run test:api    # API tests in-process (fake model: no network, no LLM, free)
 npm run count-tokens # free: input tokens of one generation request (needs the key)
 npm run smoke       # REAL LLM calls (costs money; asks first; -- --layout adds prompt 4;

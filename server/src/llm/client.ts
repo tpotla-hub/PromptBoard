@@ -5,13 +5,13 @@
 // key comes only from the server's env and is never logged or returned.
 
 import Anthropic from "@anthropic-ai/sdk";
-import { MODEL, type Env } from "../config";
+import { CALL_TIMEOUT_MS, MODEL, type Env } from "../config";
 import { SYSTEM_PROMPT } from "./prompt";
 
 /** Upper bound on generated tokens per call (billing is for tokens actually generated). */
 const MAX_TOKENS = 16000;
-/** Per-call timeout. The SDK also retries 429/5xx/network errors up to 2 times. */
-const TIMEOUT_MS = 60_000;
+/** The SDK retries 429/5xx/network errors once, within the call's timeout. */
+const MAX_RETRIES = 1;
 
 /** Prices per million tokens, for the spend ledger (claude-sonnet-5-5 and claude-haiku-5-5). */
 const PRICES: Record<string, { input: number; output: number; cacheWrite: number; cacheRead: number }> = {
@@ -40,7 +40,12 @@ export type ModelResult =
   | { ok: false; reason: "refused" | "max_tokens" | "no_api_key" | "api_error"; message: string; usage?: CallUsage };
 
 /** Signature routes depend on, so tests can pass a fake model (no network, no cost). */
-export type CallModel = (messages: ModelMessage[], env: Env) => Promise<ModelResult>;
+export type CallModel = (messages: ModelMessage[], env: Env, options?: CallOptions) => Promise<ModelResult>;
+
+export interface CallOptions {
+  /** Hard limit for this call, retries included (default CALL_TIMEOUT_MS). */
+  timeoutMs?: number;
+}
 
 /**
  * Request body shared by the real call and the free token count, so they can't differ.
@@ -56,16 +61,20 @@ export function requestBody(messages: ModelMessage[]) {
   };
 }
 
-export const callModel: CallModel = async (messages, env) => {
+export const callModel: CallModel = async (messages, env, options = {}) => {
   if (!env.ANTHROPIC_API_KEY) {
     return { ok: false, reason: "no_api_key", message: "The server has no ANTHROPIC_API_KEY configured." };
   }
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: TIMEOUT_MS });
+  const timeoutMs = options.timeoutMs ?? CALL_TIMEOUT_MS;
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: timeoutMs, maxRetries: MAX_RETRIES });
   const started = Date.now();
 
   let response: Anthropic.Message;
   try {
-    response = await client.messages.create({ ...requestBody(messages), max_tokens: MAX_TOKENS });
+    response = await client.messages.create(
+      { ...requestBody(messages), max_tokens: MAX_TOKENS },
+      { signal: AbortSignal.timeout(timeoutMs) }, // the hard limit: also bounds the SDK's retry
+    );
   } catch (error) {
     return { ok: false, reason: "api_error", message: describeApiError(error) };
   }
@@ -87,7 +96,7 @@ function describeApiError(error: unknown): string {
   if (error instanceof Anthropic.PermissionDeniedError) return "The server's API key isn't allowed to use this model.";
   if (error instanceof Anthropic.RateLimitError) return "The LLM is rate-limiting requests. Try again in a minute.";
   if (error instanceof Anthropic.BadRequestError) return `The LLM rejected the request: ${error.message}`;
-  if (error instanceof Anthropic.APIConnectionTimeoutError) return "The LLM didn't answer in time.";
+  if (error instanceof Anthropic.APIConnectionTimeoutError || error instanceof Anthropic.APIUserAbortError) return "The LLM didn't answer in time.";
   if (error instanceof Anthropic.APIConnectionError) return "Couldn't reach the LLM.";
   if (error instanceof Anthropic.APIError) return `LLM error (HTTP ${error.status ?? "?"}).`;
   return "Unexpected error calling the LLM.";
