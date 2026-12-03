@@ -5,3 +5,4 @@ dist/
 .dev.vars
 .spend-log.jsonl
 .smoke/
+.wrangler/

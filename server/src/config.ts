@@ -28,14 +28,27 @@ export const MAX_FEEDBACK_ISSUES = 20;
 /** Largest request body accepted, in bytes. A 500-char prompt plus options is far below this. */
 export const MAX_BODY_BYTES = 8 * 1024;
 
-/** Environment variables the server reads. All strings, all optional. */
+/** Cloudflare's Rate Limiting binding (the part we use). Limits live in wrangler.jsonc. */
+export interface RateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+/** Environment the server reads: string vars/secrets, all optional, plus Workers bindings. */
 export interface Env {
-  /** Anthropic API key. Server-side only; never sent to clients. */
+  /** Anthropic API key. Server-side only; never sent to clients. A Workers secret in production. */
   ANTHROPIC_API_KEY?: string;
-  /** "false" switches generation off (returns 503 generation_disabled), e.g. on the demo server. */
+  /**
+   * "false" switches generation off (returns 503 generation_disabled), e.g. on the demo server.
+   * In production it's a Workers secret (npm run demo:off / demo:on), so deploys never reset it.
+   */
   GENERATION_ENABLED?: string;
   /** Comma-separated CORS origins, or "*" (default). The Figma plugin's iframe sends Origin "null". */
   ALLOWED_ORIGINS?: string;
+  /**
+   * Per-IP limit on POST /api/generate (binding in wrangler.jsonc). Absent on the Node
+   * dev server and in tests without one: then nothing is limited.
+   */
+  GENERATE_LIMITER?: RateLimiter;
 }
 
 export function generationEnabled(env: Env): boolean {

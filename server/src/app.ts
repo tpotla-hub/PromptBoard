@@ -12,6 +12,7 @@ import * as z from "zod";
 import { allowedOrigins, MAX_BODY_BYTES, type Env } from "./config";
 import { sendError } from "./errors";
 import { callModel as realCallModel, type CallModel } from "./llm/client";
+import { rateLimitGenerate } from "./rateLimit";
 import { generateRoute } from "./routes/generate";
 
 // Workers blocks runtime code generation (eval), which Zod uses to speed up.
@@ -47,6 +48,7 @@ export function createApp({ callModel }: AppDeps) {
   );
 
   app.get("/api/health", (c) => c.json({ ok: true }));
+  app.use("/api/generate", rateLimitGenerate); // per IP; only when the binding exists (Workers)
   app.route("/api/generate", generateRoute(callModel));
 
   app.notFound((c) => sendError(c, "not_found", `No route for ${c.req.method} ${c.req.path}.`));

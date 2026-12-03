@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "build": "npm run build -w plugin",
+    "build:prod": "npm run build:prod -w plugin",
     "dev": "npm run watch -w plugin",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test:schema": "npm run test:schema -w shared",
@@ -17,7 +18,12 @@
     "test:api": "npm run test:api -w server",
     "count-tokens": "npm run count-tokens -w server",
     "smoke": "npm run smoke -w server --",
-    "spend": "npm run spend -w server"
+    "spend": "npm run spend -w server",
+    "dev:worker": "npm run dev:worker -w server --",
+    "deploy:check": "npm run deploy:check -w server",
+    "deploy": "npm run deploy -w server",
+    "demo:off": "npm run demo:off -w server",
+    "demo:on": "npm run demo:on -w server"
   },
   "devDependencies": {
     "typescript": "^5.6.0"

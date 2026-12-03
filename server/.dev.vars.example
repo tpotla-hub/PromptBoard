@@ -1,5 +1,11 @@
-# Copy to .dev.vars (gitignored) for local development.
-# The same names are Cloudflare Workers secrets/vars in production.
+# Copy to .dev.vars (gitignored) for local development. Both local servers read it:
+# npm run dev:server (Node) and npm run dev:worker (wrangler dev, the Workers runtime).
+# With a real key and GENERATION_ENABLED=true, BOTH make real (paid) LLM calls.
+#
+# In production these are NOT read from any file:
+#   ANTHROPIC_API_KEY    Workers secret: npx wrangler secret put ANTHROPIC_API_KEY
+#   GENERATION_ENABLED   Workers secret: npm run demo:off / npm run demo:on
+#   ALLOWED_ORIGINS      "vars" in wrangler.jsonc
 
 # Needed from step 4.4 (real LLM calls). Never commit a real key.
 ANTHROPIC_API_KEY=

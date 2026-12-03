@@ -78,6 +78,8 @@ renderer).
 
 ```
 plugin/   Figma plugin. manifest.json → dist/code.js, dist/ui.html; bundled by build.mjs
+          (every build fails if dist/ has a key-shaped "sk-ant-…"; --prod = build:prod needs
+          PROMPTBOARD_API_URL, https, its host in manifest allowedDomains, now ["none"])
   src/code.ts           sandbox entry: validateAndRender() for a bundled example or the
                         backend's dashboard (untrusted: always re-validated)
   src/ui.html           plain HTML/CSS + small inline script: prompt box (fetches
@@ -103,6 +105,9 @@ server/   Backend (Hono on Cloudflare Workers) that calls the LLM; holds the API
   src/app.ts            createApp({ callModel }) (tests inject a fake model); Hono,
                         runtime-agnostic: CORS from ALLOWED_ORIGINS, 8 KB
                         body limit, JSON 404/500; routes /api/health, /api/generate
+  src/rateLimit.ts      per-IP limit on POST /api/generate (CF-Connecting-IP) via the
+                        GENERATE_LIMITER binding; runs before every other check; no
+                        binding (Node dev server, tests) = no limit
   src/routes/generate.ts  request checks (GenerateRequestSchema) → dashboard; the
                         caller's theme/accent override the AI's; output re-validated
   src/generate.ts       generateDashboard(prompt, env, callModel): up to MAX_ATTEMPTS calls;
@@ -123,10 +128,15 @@ server/   Backend (Hono on Cloudflare Workers) that calls the LLM; holds the API
                         layout choices first, default layout only for the rest; ends
                         with schemaDescription() + an example in the model's shape
   src/config.ts         MODEL, MAX_ATTEMPTS, RETRY_DEADLINE_MS, TOTAL_BUDGET_MS,
-                        CALL_TIMEOUT_MS, MAX_FEEDBACK_ISSUES, body limit, Env (ANTHROPIC_API_KEY, GENERATION_ENABLED, ALLOWED_ORIGINS)
+                        CALL_TIMEOUT_MS, MAX_FEEDBACK_ISSUES, body limit, Env (ANTHROPIC_API_KEY,
+                        GENERATION_ENABLED, ALLOWED_ORIGINS, GENERATE_LIMITER binding)
   src/errors.ts         sendError(): every non-200 is an ApiError { error, message, issues? }
   src/worker.ts         Cloudflare Workers entry
-  .dev.vars.example     local env template (copy to .dev.vars, gitignored)
+  wrangler.jsonc        Worker config (promptboard-api, workers.dev): ALLOWED_ORIGINS var,
+                        GENERATE_LIMITER 3 per 60 s per IP. Secrets (API key,
+                        GENERATION_ENABLED) are set with wrangler, never in the repo
+  .dev.vars.example     local env template (copy to .dev.vars, gitignored; read by both
+                        dev:server and dev:worker)
   src/llm/jsonSchema.ts DashboardSchema → the model's schema: limits (lengths, counts,
                         ranges, pattern, default) become description text; requireScalars
                         (every optional string/boolean required, "" = none);
@@ -157,6 +167,9 @@ shared/   @promptboard/shared, used by plugin AND server. Exports TS source dire
                         "@promptboard/shared/examples"; test-cases.json covers edge
                         cases per component; invalid/ holds ones meant to fail
   scripts/              test-schema.ts (Node-only; has its own tsconfig)
+scripts/  check-no-secrets.mjs: fails if a directory contains an Anthropic key ("sk-ant-"
+          + 20 or more key chars; plugin build, deploy:check). Not the bare "sk-ant": the
+          SDK's doc comment "`sk-ant-req-...`" reaches the Worker's source map
 design/   Design notes and exports (screenshots of rendered output, etc.)
 docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
 ```
@@ -266,8 +279,45 @@ docs/     PROJECT.pdf, DESIGN_SPEC.md, case study, screenshots, diagrams
   real LLM run, state the estimated cost and wait for approval. Keep smoke tests minimal;
   cache the system prompt.
 - **Portfolio demo is a video.** The deployed server keeps a strict per-IP rate limit and
-  an env flag that turns generation off ("demo disabled" error). Deploying at all is
-  undecided.
+  an env flag that turns generation off ("demo disabled" error).
+- **4.7: deploy-ready, not deployed.** Going live adds an abuse surface and upkeep for
+  little visible gain while visitors watch a video; it's needed only if the plugin is
+  published to Figma Community (Phase 6 decision). Everything is in place to go live in
+  ~15 minutes (see "Going live later").
+- **Rate limit:** Cloudflare's Rate Limiting binding, 3 per 60 s per IP (periods can only
+  be 10 or 60 s). Per location and approximate: a brake, not a hard cap. The money cap is
+  the prepaid Anthropic credits with auto-reload off. No global daily cap (would need a
+  Durable Object).
+- **Demo switch = a Workers secret** (`GENERATION_ENABLED`), not a `vars` entry: it takes
+  effect in seconds with no build, and `wrangler deploy` never resets it.
+
+## Going live later (manual steps; not done)
+
+1. Create a free Cloudflare account (dash.cloudflare.com; no card needed).
+2. `cd server && npx wrangler login` (browser login, stored on this machine).
+3. Optional, recommended: a separate Anthropic API key just for production
+   (`promptboard-prod`), so it can be revoked without touching local dev.
+4. `npx wrangler secret put ANTHROPIC_API_KEY` (paste the key; before the first deploy
+   wrangler offers to create the Worker), then `npm run demo:off` so it starts with
+   generation off.
+5. `npm run deploy` (runs deploy:check first). On the first deploy, pick the workers.dev
+   subdomain; the URL is `https://promptboard-api.<subdomain>.workers.dev`.
+6. Put that URL in `plugin/manifest.json` `allowedDomains` (replacing `"none"`; keep
+   localhost in `devAllowedDomains`), then
+   `PROMPTBOARD_API_URL=<url> npm run build:prod` and test in Figma.
+
+Then: free checks (`curl <url>/api/health`; a POST while off → 503), `npm run demo:on`,
+one real generation (~$0.02, ask first), `npm run demo:off` when done.
+
+**CPU-limit risk:** the free plan allows 10 ms CPU per request. Waiting on the LLM doesn't
+count; `JSON.parse`, normalizing and Zod (jitless) do. Unmeasured: run
+`npx wrangler tail` during the first real request and look for "exceeded CPU". If it's
+exceeded: the $5/month paid plan, or cheaper validation.
+
+**Cost:** Workers free plan, workers.dev URL, secrets and rate limiting are $0; LLM
+~$0.01–0.03 per generation (up to ~$0.08 with 3 attempts). Production calls aren't in
+`npm run spend`; check the Anthropic console. **Shut down:** `npm run demo:off`
+(seconds) → `cd server && npx wrangler delete` (removes Worker + URL) → revoke the key.
 
 ## Long-term direction (don't build yet)
 
@@ -316,7 +366,13 @@ paths (max 8); server total budget 80 s (per call min(60 s, time left), 1 SDK re
 dev-only `--fake=retry|invalid` (canned attempt 1 on every request, not just the first).
 Figma checks passed: --fake=retry twice in a row ("after 2 attempts", timer visible),
 --fake=invalid (red 422 with readable paths, nothing drawn), server stopped ("Can't
-reach the server…"), example picker unchanged. Next: 4.7 (deploy to Cloudflare Workers).
+reach the server…"), example picker unchanged.
+4.7 deploy-ready, NOT deployed (decision: go live later, if ever; see "Going live later"):
+wrangler.jsonc, per-IP rate limit (3/60 s, 6 API tests), API-key scan on the plugin build
+and the Worker bundle, build:prod checks (URL set, https, in allowedDomains; manifest still
+["none"]), demo:on/off as a Workers secret. Free checks passed: deploy:check (1.48 MB,
+gzip 267 KB); wrangler dev with generation off: 503, 503, 503, then 429. Next: 4.8
+(Sonnet 5.5 vs Haiku 5.5 eval).
 
 Edge-case fixture: "Test cases (dark)" (`shared/examples/test-cases.json`, replaced
 `donut-cases.json`) covers donut, table and activity list states.
@@ -345,7 +401,8 @@ Donut decisions (built and verified in Figma, dark and light):
 
 ```
 npm install         # install all workspaces
-npm run build       # bundle plugin → plugin/dist
+npm run build       # bundle plugin → plugin/dist (local server; fails on an API key in dist)
+npm run build:prod  # PROMPTBOARD_API_URL=https://… required; host must be in allowedDomains
 npm run dev         # rebuild plugin on save
 npm run typecheck   # tsc --noEmit across all packages (esbuild doesn't type-check)
 npm run test:schema # validate shared/examples + check broken cases fail
@@ -359,6 +416,12 @@ npm run count-tokens # free: input tokens of one generation request (needs the k
 npm run smoke       # REAL LLM calls (costs money; asks first; -- --layout adds prompt 4;
                     #   -- --forced-retry: one canned broken reply, real fix attempt)
 npm run spend       # LLM spend so far vs the $5 Phase 4 budget
+npm run dev:worker  # wrangler dev: Workers runtime + rate limiter locally; reads
+                    #   server/.dev.vars (REAL LLM if the key is set and generation on)
+npm run deploy:check # free: wrangler dry-run bundle (size) + API-key scan; uploads nothing
+npm run deploy      # deploy:check, then wrangler deploy (needs wrangler login; not done yet)
+npm run demo:off    # production: generation off (Workers secret; no redeploy)
+npm run demo:on     # production: generation on
 ```
 
 Load in Figma desktop: Plugins → Development → Import plugin from manifest… →

@@ -10,7 +10,12 @@
     "schema:json": "tsx scripts/print-json-schema.ts",
     "count-tokens": "tsx scripts/count-tokens.ts",
     "smoke": "tsx scripts/smoke.ts",
-    "spend": "tsx scripts/spend.ts"
+    "spend": "tsx scripts/spend.ts",
+    "dev:worker": "wrangler dev",
+    "deploy:check": "rm -rf .wrangler/dry-run && wrangler deploy --dry-run --outdir .wrangler/dry-run && node ../scripts/check-no-secrets.mjs .wrangler/dry-run",
+    "deploy": "npm run deploy:check && wrangler deploy",
+    "demo:off": "echo false | wrangler secret put GENERATION_ENABLED",
+    "demo:on": "echo true | wrangler secret put GENERATION_ENABLED"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -21,6 +26,7 @@
   "devDependencies": {
     "@hono/node-server": "^2.1.11",
     "@types/node": "^24.19.2",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "wrangler": "^4.171.0"
   }
 }

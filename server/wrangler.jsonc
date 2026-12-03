@@ -1,0 +1,32 @@
+// Cloudflare Workers config for the PromptBoard API (step 4.7: deploy-ready, not deployed).
+// See "Going live later" in CLAUDE.md for the manual steps.
+//
+// Secrets are NOT here (and never in the repo). Set them with wrangler:
+//   ANTHROPIC_API_KEY    npx wrangler secret put ANTHROPIC_API_KEY
+//   GENERATION_ENABLED   npm run demo:off / demo:on   (a secret, so deploys never reset it)
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "promptboard-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+
+  "vars": {
+    // The Figma plugin's iframe sends Origin "null"; CORS isn't what stops abuse
+    // (the rate limit below and the prepaid credit cap are).
+    "ALLOWED_ORIGINS": "*"
+  },
+
+  // Per-IP limit on POST /api/generate (CF-Connecting-IP). Cloudflare counts per
+  // location and approximately: a brake on casual abuse, not a hard cap. The
+  // money cap is the prepaid Anthropic credits (auto-reload off).
+  "ratelimits": [
+    {
+      "name": "GENERATE_LIMITER",
+      "namespace_id": "4701", // any account-unique integer
+      "simple": { "limit": 3, "period": 60 } // period must be 10 or 60 seconds
+    }
+  ],
+
+  "observability": { "enabled": true }
+}

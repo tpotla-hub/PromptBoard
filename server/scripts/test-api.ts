@@ -5,7 +5,7 @@
 import { DashboardSchema, DEFAULT_ACCENT, formatIssues, MAX_PROMPT_CHARS, type ApiError, type GenerateResponse } from "@promptboard/shared";
 import { examples } from "@promptboard/shared/examples";
 import { createApp } from "../src/app";
-import type { Env } from "../src/config";
+import type { Env, RateLimiter } from "../src/config";
 import type { CallModel, CallUsage, ModelResult } from "../src/llm/client";
 
 const fixture = examples.find((e) => e.id === "saas-analytics")!.data;
@@ -176,6 +176,77 @@ await check("caller's theme/accent still override the model's output", async () 
   const res = await post(JSON.stringify({ prompt: "x", theme: "light", accent: "#0F766E" }));
   const { dashboard } = (await res.json()) as GenerateResponse;
   expect(dashboard.theme === "light" && dashboard.accent === "#0F766E", `${dashboard.theme} ${dashboard.accent}`);
+});
+
+console.log("\nRate limit (fake GENERATE_LIMITER binding)\n");
+
+/** A fake Cloudflare rate limiter: `limit` calls per key, then refuses. Records each key. */
+function fakeLimiter(limit: number) {
+  const keys: string[] = [];
+  const counts = new Map<string, number>();
+  const limiter: RateLimiter = {
+    async limit({ key }) {
+      keys.push(key);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      return { success: counts.get(key)! <= limit };
+    },
+  };
+  return { limiter, keys };
+}
+const ip = (address: string) => ({ "CF-Connecting-IP": address });
+
+await check("4 quick POSTs from one IP with limit 3 → 200, 200, 200, 429 rate_limited", async () => {
+  const { limiter, keys } = fakeLimiter(3);
+  const env: Env = { GENERATE_LIMITER: limiter };
+  const statuses: number[] = [];
+  for (let n = 0; n < 3; n++) statuses.push((await post(JSON.stringify({ prompt: "x" }), env, ip("203.0.113.7"))).status);
+  const fourth = await post(JSON.stringify({ prompt: "x" }), env, ip("203.0.113.7"));
+  statuses.push(fourth.status);
+  await expectError(fourth, 429, "rate_limited");
+  expect(statuses.join() === "200,200,200,429", `statuses ${statuses}`);
+  expect(keys.every((k) => k === "203.0.113.7"), `keys ${keys}`);
+  return statuses.join(", ");
+});
+
+await check("the limit is per IP: another IP still gets through", async () => {
+  const { limiter } = fakeLimiter(1);
+  const env: Env = { GENERATE_LIMITER: limiter };
+  await post(JSON.stringify({ prompt: "x" }), env, ip("203.0.113.7"));
+  await expectError(await post(JSON.stringify({ prompt: "x" }), env, ip("203.0.113.7")), 429, "rate_limited");
+  const other = await post(JSON.stringify({ prompt: "x" }), env, ip("198.51.100.2"));
+  expect(other.status === 200, `other IP: status ${other.status}`);
+});
+
+await check("429 still has CORS headers (the plugin can read the error)", async () => {
+  const { limiter } = fakeLimiter(0);
+  const res = await post(JSON.stringify({ prompt: "x" }), { GENERATE_LIMITER: limiter }, { ...ip("203.0.113.7"), Origin: "null" });
+  await expectError(res, 429, "rate_limited");
+  expect(res.headers.get("Access-Control-Allow-Origin") === "*", `ACAO ${res.headers.get("Access-Control-Allow-Origin")}`);
+});
+
+await check("rate limit runs first: counts bad requests and demo-mode requests too", async () => {
+  const { limiter, keys } = fakeLimiter(0);
+  await expectError(await post("not json", { GENERATE_LIMITER: limiter }, ip("203.0.113.7")), 429, "rate_limited");
+  await expectError(await post(JSON.stringify({ prompt: "x" }), { GENERATE_LIMITER: limiter, GENERATION_ENABLED: "false" }, ip("203.0.113.7")), 429, "rate_limited");
+  expect(keys.length === 2, `limiter called ${keys.length} times`);
+});
+
+await check("not limited: GET /api/health, OPTIONS preflight, and no binding (Node dev server)", async () => {
+  const { limiter, keys } = fakeLimiter(0);
+  const env: Env = { GENERATE_LIMITER: limiter };
+  const health = await app.request("/api/health", {}, env);
+  const preflight = await app.request("/api/generate", { method: "OPTIONS", headers: { Origin: "null", "Access-Control-Request-Method": "POST" } }, env);
+  expect(health.status === 200, `health ${health.status}`);
+  expect(preflight.status === 204, `preflight ${preflight.status}`);
+  expect(keys.length === 0, `limiter called ${keys.length} times`);
+  const unbound = await post(JSON.stringify({ prompt: "x" }), {}, ip("203.0.113.7"));
+  expect(unbound.status === 200, `no binding: status ${unbound.status}`);
+});
+
+await check('no CF-Connecting-IP header → key "unknown"', async () => {
+  const { limiter, keys } = fakeLimiter(5);
+  await post(JSON.stringify({ prompt: "x" }), { GENERATE_LIMITER: limiter });
+  expect(keys[0] === "unknown", `key ${keys[0]}`);
 });
 
 console.log("\nRetry loop (scripted fake model)\n");
