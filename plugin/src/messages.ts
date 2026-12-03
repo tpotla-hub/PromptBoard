@@ -15,6 +15,7 @@ export type UiMessage =
 /** Sandbox → UI */
 export type PluginMessage =
   | { type: "examples"; examples: { id: string; label: string }[] }
-  | { type: "rendered"; title: string }
+  /** renderMs: time spent drawing on the canvas (after validation). */
+  | { type: "rendered"; title: string; renderMs: number }
   | { type: "invalid"; issues: ValidationIssue[] }
   | { type: "error"; message: string };

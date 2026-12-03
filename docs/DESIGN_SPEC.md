@@ -685,3 +685,64 @@ are for design review only; they are never part of a dashboard.
 about anything it substituted or couldn't do ("Gradients aren't supported; used
 flat orange and pink"). The plugin shows them with the result; they are never
 drawn on the canvas.
+
+### 8.5 Patterns (step C1: paisley wallpaper)
+
+Opt-in decorative wallpaper behind the dashboard. Off unless asked for. Until
+step C9 adds `style.pattern` to the schema, a pattern is a renderer option set
+by example entries; the AI can't turn it on yet.
+
+**Choice** (`PatternChoice`, `shared/src/patterns/choice.ts`): `set`
+(`indianTextiles`; `retroGroovy` later), `motif`, `placement` (`wallpaper`
+default, `doodles` and `both` from C2), `strength` (`subtle` | `medium`
+default | `bold`), `colors` (`primary` | `secondary` | `both` default).
+
+**Layout with a pattern on** (`patternLayout` in tokens):
+- Page padding 48; gap 40 between sidebar and main column, top bar and rows,
+  rows, and cards. Rows are 1440 − 48 − 240 − 40 − 48 = **1064** wide
+  (`patternRowSpacing`; `cardWidths()` takes the spacing).
+- Sidebar and top bar float as cards: surface fill, 1px border on all sides,
+  the mood's card radius.
+- All text stays on opaque surfaces; nothing is drawn over cards.
+
+**Colours: from contrast targets** (`patternStrength`, `wallpaperColors()`):
+- Base = page background mixed with the decorative colour (secondary, else
+  primary): light 5 / 8 / 12 %, dark 16 / 20 / 24 % (a deep tone, never
+  black). Cards must stand apart from it by ≥ 1.15:1 (plus their border);
+  the base is pushed further if not.
+- Each motif layer has a weight (1 soft, 2 mid, 3 strong) and is mixed from
+  the base toward its colour until it reaches its target against the base:
+
+  | | subtle | medium | bold |
+  |---|---|---|---|
+  | light | 1.15 / 1.3 / 1.5 | 1.25 / 1.5 / 1.85 | 1.4 / 1.75 / 2.1 |
+  | dark | 1.3 / 1.55 / 1.85 | 1.5 / 1.9 / 2.35 | 1.7 / 2.15 / 2.5 |
+
+  Never above 2.2:1 (light) / 2.6:1 (dark). These are decorative tints, so
+  the 3:1 data minimum doesn't apply (§8.1).
+
+**How it's drawn.** Figma's PATTERN fill can't be set from a plugin (the
+runtime only accepts SOLID, GRADIENT, IMAGE, VIDEO and SHADER fills), so:
+- The tile is a **component** named "Pattern tile / Paisley (edit to recolour
+  the wallpaper)": base fill + one vector per colour layer, named by layer,
+  colour role and weight ("Echo bands · primary, mid"). It is placed on the
+  canvas 40 px right of the dashboard's top-right corner.
+- The wallpaper is a locked, clipped "Wallpaper" frame at the bottom of the
+  dashboard (absolute, stretches with it), filled with instances of the tile
+  plus two spare rows. Recolouring the tile recolours the whole wallpaper.
+
+**Motifs** are original geometry built in code from cubic Béziers (nothing
+traced), multi-colour and layered, and repeat seamlessly (shapes crossing a
+tile edge are copied to the opposite side). Path data uses only M, L, C, Z.
+- **Paisley** (1, Indian textiles; inspired by paisley/buta in block prints
+  and shawls): 210 × 240 tile, two paisleys (the second mirrored and
+  half-dropped). Layers: body, leaves, echo bands, core, outline band,
+  flowers (belly flower + buti), flower centres, dots (border + triads).
+  Parameters: echoes 1–3 (2), petals 5–8 (6), dot spacing (8).
+
+**Review boards.** "Pattern board: paisley": 3 colour pairs (a orange + pink,
+b indigo + madder, c teal + marigold) × light/dark × 3 strengths, swatches
+320 × 320 labelled motif·theme·strength·pair ("1·L·M·b"), each with a small
+card showing its contrast with the base, plus a parameter strip. "Pattern in
+context: paisley": Instagram (light, playful, medium) and SaaS analytics
+(dark, minimal, subtle).

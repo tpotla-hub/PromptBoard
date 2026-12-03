@@ -16,7 +16,8 @@ export function renderSidebar(ctx: RenderContext, sidebar: Sidebar): FrameNode {
     gap: s.sectionGap,
     fills: ctx.paint("surface"),
     strokes: ctx.paint("border"),
-    strokeWeight: { right: borderWidth },
+    // With a pattern on, it floats on the wallpaper as a card (§8.5); otherwise a right border.
+    ...(ctx.pattern ? { radius: ctx.mood.cardRadius, strokeWeight: borderWidth } : { strokeWeight: { right: borderWidth } }),
   });
 
   // Product: logo square + app name

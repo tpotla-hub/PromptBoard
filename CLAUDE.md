@@ -97,7 +97,10 @@ plugin/   Figma plugin. manifest.json → dist/code.js, dist/ui.html; bundled by
                         helpers), theme.ts (RenderContext: resolved colours, mood, page
                         tint, hero KPI, textPaint), fonts.ts, card.ts (card base, empty
                         state, View all), badge.ts (tone badge), parts.ts, trend.ts
-  src/render/preview/   review boards (not dashboards): palette.ts (palette swatches)
+  src/render/preview/   review boards (not dashboards): palette.ts (palette swatches),
+                        patternBoard.ts (one motif: pairs × themes × strengths)
+  src/render/pattern/   wallpaper.ts: tile component (one vector per colour layer) +
+                        grid of its instances (Figma's PATTERN fill can't be set)
   src/render/chart/     shared chart helper: scale.ts (pure maths: axis rounding,
                         bar layout, number formatting), segments.ts (pure donut maths:
                         "Other" grouping, percentages, arc angles), axes.ts (plot,
@@ -163,6 +166,10 @@ shared/   @promptboard/shared, used by plugin AND server. Exports TS source dire
           (no build step).
   src/tokens.ts         design tokens + all limits (list lengths, text lengths)
   src/spans.ts          span → card width maths (used by schema and renderer)
+  src/patterns/         pure pattern engine: geometry.ts (shapes, transforms, wrap,
+                        path data M/L/C/Z), colors.ts (wallpaper colours from contrast
+                        targets), tile.ts, choice.ts (PatternChoice), sets/<set>/<motif>.ts,
+                        index.ts (registry set → motif); tests in scripts/test-patterns.ts
   src/color.ts          pure colour maths: resolveColor (palette name/hex → theme hex),
                         contrastRatio, mix, textSafe, readableFill (hero fill + ink)
   src/api.ts            /api/generate contract: GenerateRequestSchema, GenerateResponse,
@@ -401,7 +408,24 @@ hero KPI; secondary colour in line/donut/avatars; insta-creator example; Style p
 style.primary (rules are B2). Dev server saves each reply to server/.smoke/dev/.
 Minimal changes on purpose: "View all" and avatar initials are now ≥ 4.5:1 (moved
 toward the text colour), which shifts them slightly in saas (dark), fitness, test-cases.
-Next: re-plan of Part C (patterns: wallpaper + doodle edges, two sets), then B2.
+Part C (patterns) approved plan: wallpaper (default) / doodle edges / both; sets
+"Indian textiles" (paisley, block-print buti, Kalamkari-style floral without lotus or
+figures, bandhani, Ajrakh-style geometric) and "Retro groovy" (swirl bands, retro
+flower); layered multi-colour original geometry; strength by contrast targets, default
+MEDIUM; colours default both; pattern on → floating opaque sidebar + top bar, page
+padding 48, gaps 40; all text stays on opaque surfaces. B2 prompt rules are written
+together with the pattern rules in C9 (one prompt-cache rewrite).
+C1 built, waiting for Figma review (DESIGN_SPEC §8.5): render time in the plugin
+("drawn in N s"). Spike result: PATTERN fills are rejected by the plugin runtime (only
+SOLID/GRADIENT/IMAGE/VIDEO/SHADER), merged vectors and instances both worked (236 vs
+294 ms); chose instances: the tile is a component "Pattern tile / Paisley (edit to
+recolour the wallpaper)" placed 40 px right of the dashboard; the wallpaper is a
+locked absolute frame of its instances. Engine in shared/src/patterns/ (geometry,
+colours from contrast targets, tile wrap, registry; `npm run test:patterns`); pattern
+layout 48/40 with floating sidebar + top bar (`patternRowSpacing`); paisley motif;
+picker: "Pattern board: paisley" and "Pattern in context: paisley". Until C9 a pattern
+is a renderer option from example entries (`Example.patterns`), not in the schema.
+Backlog: Kalamkari-style birds (peacock, parrot) as a later motif.
 
 Edge-case fixture: "Test cases (dark)" (`shared/examples/test-cases.json`, replaced
 `donut-cases.json`) covers donut, table and activity list states.
@@ -435,6 +459,7 @@ npm run build:prod  # PROMPTBOARD_API_URL=https://… required; host must be in 
 npm run dev         # rebuild plugin on save
 npm run typecheck   # tsc --noEmit across all packages (esbuild doesn't type-check)
 npm run test:schema # validate shared/examples + check broken cases fail
+npm run test:patterns # pattern engine: path data, seamless tiles, contrast targets
 npm run schema:json # print + check the prompt's schema description (-- --json adds the JSON Schema)
 npm run dev:server  # local backend on http://localhost:8787 (restarts on save; REAL LLM)
                     #   -- --fake=retry (canned broken attempt 1, real attempt 2)

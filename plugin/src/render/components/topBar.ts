@@ -17,7 +17,8 @@ export function renderTopBar(ctx: RenderContext, dashboard: Dashboard): FrameNod
     crossAlign: "CENTER",
     fills: ctx.paint("surface"),
     strokes: ctx.paint("border"),
-    strokeWeight: { bottom: borderWidth },
+    // With a pattern on, it floats on the wallpaper as a card (§8.5); otherwise a bottom border.
+    ...(ctx.pattern ? { radius: ctx.mood.cardRadius, strokeWeight: borderWidth } : { strokeWeight: { bottom: borderWidth } }),
   });
 
   const titleBlock = append(root, frame({ name: "Title block", direction: "VERTICAL" }));

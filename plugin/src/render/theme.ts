@@ -1,10 +1,18 @@
 import {
   accentOpacity,
   colors,
+  defaultRowSpacing,
+  getMotif,
   mix,
   moods,
+  patternRowSpacing,
   resolveColor,
   textSafe,
+  wallpaperColors,
+  type Motif,
+  type PatternChoice,
+  type RowSpacing,
+  type WallpaperColors,
   type ColorTokens,
   type Dashboard,
   type KpiComponent,
@@ -14,6 +22,18 @@ import {
 
 /** Theme tokens plus the style's second colour (equal to the accent when there's none). */
 export type ColorName = keyof ColorTokens | "secondary";
+
+/** Render options that aren't in the schema yet (C1: patterns come from example entries until C9). */
+export interface RenderOptions {
+  pattern?: PatternChoice;
+}
+
+/** A pattern that is on: what to draw and its colours (DESIGN_SPEC.md §8.5). */
+export interface ActivePattern {
+  choice: PatternChoice;
+  motif: Motif<any>;
+  colors: WallpaperColors;
+}
 
 /** Everything components need to know about the current theme and style. */
 export interface RenderContext {
@@ -29,6 +49,10 @@ export interface RenderContext {
   pageBackground: string;
   /** Colour for decorative tints (page tint, pill, avatar): secondary if there is one, else primary. */
   decorColor: string;
+  /** The pattern, if one is on. Then the sidebar and top bar float as cards, spacing is 48/40. */
+  pattern?: ActivePattern;
+  /** Row width and card gap (wider gaps with a pattern on). */
+  rowSpacing: RowSpacing;
   /** The KPI drawn as the filled hero card (moods with heroKpi): the first KPI on the page. */
   heroKpi?: KpiComponent;
   /** Solid fill for a colour token, optionally at an opacity (0–1). */
@@ -39,7 +63,7 @@ export interface RenderContext {
   textPaint(name: ColorName, background: string): SolidPaint[];
 }
 
-export function createContext(dashboard: Dashboard): RenderContext {
+export function createContext(dashboard: Dashboard, options: RenderOptions = {}): RenderContext {
   const theme = dashboard.theme;
   const { style } = dashboard;
   const primary = resolveColor(style.primary, theme);
@@ -48,14 +72,23 @@ export function createContext(dashboard: Dashboard): RenderContext {
   const mood = moods[style.mood];
   const decorColor = secondary ?? primary;
   const paintHex = (hex: string, opacity = 1): SolidPaint[] => [{ type: "SOLID", color: hexToRgb(hex), opacity }];
+  const choice = options.pattern;
+  const pattern: ActivePattern | undefined = choice && {
+    choice,
+    motif: getMotif(choice.set, choice.motif),
+    colors: wallpaperColors(theme, choice.strength, primary, secondary, choice.colors),
+  };
 
   return {
     theme,
     mood,
     colors: resolved,
     hasSecondary: secondary !== undefined,
-    pageBackground: mix(resolved.background, decorColor, mood.pageTint[theme]),
+    // With a pattern, the page is the wallpaper's base (it replaces the mood's page tint).
+    pageBackground: pattern ? pattern.colors.ground : mix(resolved.background, decorColor, mood.pageTint[theme]),
     decorColor,
+    pattern,
+    rowSpacing: pattern ? patternRowSpacing : defaultRowSpacing,
     heroKpi: mood.heroKpi ? firstKpi(dashboard) : undefined,
     paint: (name, opacity = 1) => paintHex(resolved[name], opacity),
     paintHex,

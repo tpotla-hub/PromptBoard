@@ -361,9 +361,11 @@
     setBusy(false);
 
     if (message.type === "rendered") {
+      // Drawing time on the canvas, measured in the sandbox (separate from generation time).
+      const drawn = `drawn in ${(message.renderMs / 1000).toFixed(1)} s`;
       const how = generated
-        ? ` (${generated.attempts === 1 ? "first attempt" : `after ${generated.attempts} attempts`}, ${generated.seconds} s)`
-        : "";
+        ? ` (${generated.attempts === 1 ? "first attempt" : `after ${generated.attempts} attempts`}, ${generated.seconds} s · ${drawn})`
+        : ` (${drawn})`;
       setStatus(`Rendered "${message.title}"${how}.`, "success");
     } else if (message.type === "invalid") {
       setStatus(`Not rendered: ${message.issues.length} problem(s) in the JSON.`, "error");

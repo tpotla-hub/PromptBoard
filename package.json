@@ -13,6 +13,7 @@
     "dev": "npm run watch -w plugin",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test:schema": "npm run test:schema -w shared",
+    "test:patterns": "npm run test:patterns -w shared",
     "schema:json": "npm run schema:json -w server --",
     "dev:server": "npm run dev -w server --",
     "test:api": "npm run test:api -w server",

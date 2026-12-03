@@ -8,6 +8,7 @@ import instaCreator from "./insta-creator.json";
 import tooManyCards from "./invalid/too-many-cards.json";
 import saasAnalytics from "./saas-analytics.json";
 import testCases from "./test-cases.json";
+import type { PatternChoice } from "../src/patterns/choice";
 
 export interface Example {
   id: string;
@@ -19,7 +20,12 @@ export interface Example {
   /** Several dashboards, drawn side by side (each validated on its own). */
   variants?: unknown[];
   /** A review board that isn't a dashboard, drawn by the plugin's preview renderer. */
-  board?: "palette";
+  board?: "palette" | "paisley";
+  /**
+   * A pattern per dashboard (index-aligned with `variants`; [0] for `data`).
+   * Renderer options until the schema gets `style.pattern` in step C9.
+   */
+  patterns?: (PatternChoice | undefined)[];
 }
 
 /**
@@ -42,6 +48,10 @@ function styleVariants(base: unknown, colors: string): unknown[] {
   });
 }
 
+function paisley(strength: PatternChoice["strength"]): PatternChoice {
+  return { set: "indianTextiles", motif: "paisley", placement: "wallpaper", strength, colors: "both" };
+}
+
 export const examples: Example[] = [
   { id: "coffee-shop", label: "Coffee shop sales (light)", data: coffeeShop },
   { id: "saas-analytics", label: "SaaS analytics (dark)", data: saasAnalytics },
@@ -53,6 +63,13 @@ export const examples: Example[] = [
     variants: styleVariants(instaCreator, "orange + pink"),
   },
   { id: "palette", label: "Palette swatches (light + dark)", board: "palette" },
+  { id: "pattern-paisley", label: "Pattern board: paisley (3 pairs × light/dark × 3 strengths)", board: "paisley" },
+  {
+    id: "pattern-in-context",
+    label: "Pattern in context: paisley (Instagram light medium, SaaS dark subtle)",
+    variants: [instaCreator, saasAnalytics],
+    patterns: [paisley("medium"), paisley("subtle")],
+  },
   { id: "test-cases", label: "Test cases (dark)", data: testCases },
   {
     id: "too-many-cards",

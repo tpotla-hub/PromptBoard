@@ -258,6 +258,56 @@ export const donutPairRamp = {
 export const maxNotes = 3;
 
 /* ------------------------------------------------------------------ */
+/* Patterns (DESIGN_SPEC.md §8.5)                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Page layout when a pattern is on: the sidebar and top bar become floating
+ * opaque cards and the wallpaper shows around every card.
+ */
+export const patternLayout = {
+  /** Around the floating sidebar and the main column. */
+  pagePadding: 48,
+  /** Sidebar ↔ main column, top bar ↔ rows, between rows and between cards. */
+  gap: 40,
+} as const;
+
+export type PatternStrength = "subtle" | "medium" | "bold";
+
+export interface StrengthTokens {
+  /** How much colour (the secondary, else the primary) is mixed into the page background to make the wallpaper's base. */
+  readonly ground: number;
+  /** Contrast of each motif layer against the base, by layer weight 1, 2, 3 (soft → strong). */
+  readonly layers: readonly [number, number, number];
+}
+
+/**
+ * Wallpaper strength by theme. Colours come from CONTRAST TARGETS (each layer is
+ * mixed until it reaches its ratio against the base), so even "subtle" is clearly
+ * visible while the ratios cap how busy it can get. Light: pale tints on a pale
+ * base. Dark: a deep coloured base (not black) with brighter tints.
+ */
+export const patternStrength = {
+  light: {
+    subtle: { ground: 0.05, layers: [1.15, 1.3, 1.5] },
+    medium: { ground: 0.08, layers: [1.25, 1.5, 1.85] },
+    bold: { ground: 0.12, layers: [1.4, 1.75, 2.1] },
+  },
+  dark: {
+    subtle: { ground: 0.16, layers: [1.3, 1.55, 1.85] },
+    medium: { ground: 0.2, layers: [1.5, 1.9, 2.35] },
+    bold: { ground: 0.24, layers: [1.7, 2.15, 2.5] },
+  },
+} as const satisfies Record<ThemeName, Record<PatternStrength, StrengthTokens>>;
+
+export const patternLimits = {
+  /** Cards must stand apart from the wallpaper's base by at least this (plus their 1px border). */
+  cardSeparation: 1.15,
+  /** No motif layer may contrast more than this with the base (keeps it from getting noisy). */
+  maxLayerContrast: { light: 2.2, dark: 2.6 },
+} as const;
+
+/* ------------------------------------------------------------------ */
 /* Layout                                                              */
 /* ------------------------------------------------------------------ */
 
